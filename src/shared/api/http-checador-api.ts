@@ -206,6 +206,7 @@ export class HttpChecadorApi extends ChecadorApi {
   cambiarEstadoUsuario(id: string, activo: boolean, motivo: string) { return this.llamar<UsuarioAdmin>('POST', `/api/rh/usuarios/${encodeURIComponent(id)}/estado`, { activo, motivo }); }
   reenviarInvitacion(id: string) { return this.llamar<UsuarioAdmin>('POST', `/api/rh/usuarios/${encodeURIComponent(id)}/invitacion`); }
   restablecerDobleFactor(id: string) { return this.llamar<UsuarioAdmin>('POST', `/api/rh/usuarios/${encodeURIComponent(id)}/restablecer-2fa`); }
+  altaColaboradorDeCuenta(id: string, datos: NuevoEmpleado): Promise<Empleado> { return this.llamar<Empleado>('POST', `/api/rh/usuarios/${encodeURIComponent(id)}/colaborador`, datos); }
 
   crearFestivo(f: Festivo) { return this.llamar<Festivo>('POST', '/api/rh/festivos', f); }
   modificarFestivo(fechaActual: string, cambios: Festivo) { return this.llamar<Festivo>('PUT', `/api/rh/festivos/${encodeURIComponent(fechaActual)}`, cambios); }

@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import * as L from 'leaflet';
 import { ETQ_CHECADA, ETQ_LUGAR, EstadoUbicacion, LugarPermitido, UbicacionColaborador } from '@checador/shared';
+import type { FocoChecada } from './foco-mapa.service';
 
 type Filtro = EstadoUbicacion | 'Todos';
 
@@ -13,12 +14,22 @@ const CENTRO_MEXICO: L.LatLngExpression = [23.6345, -102.5528];
 const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
 const distancia = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
 
 @Component({
   selector: 'app-mapa-lugares',
   template: `
     <div class="ck-geo">
       <section class="ck-geo__mapa-col" aria-label="Mapa de lugares y colaboradores">
+        @if (foco(); as f) {
+          <div class="ck-notice ck-geo__foco" role="status">
+            <span class="ck-grow">
+              <strong>Checada por revisar de {{ f.nombre }}</strong>
+              {{ etqChecada[f.tipo] }} del {{ fecha(f.hora) }} a las {{ hora(f.hora) }} · registrada en {{ f.lugar }}@if (resumenFoco()) { · {{ resumenFoco() }} }
+            </span>
+            <button type="button" class="ck-link" (click)="quitarFoco.emit()">Quitar</button>
+          </div>
+        }
         <div class="ck-chips" role="group" aria-label="Filtrar por estado">
           @for (f of filtros; track f) {
             <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === f" (click)="filtro.set(f)">
@@ -73,10 +84,35 @@ export class MapaLugaresComponent implements AfterViewInit, OnDestroy {
   readonly lugares = input.required<LugarPermitido[]>();
   readonly ubicaciones = input.required<UbicacionColaborador[]>();
   readonly actualizado = input('');
+  /** Checada que llegó desde Checadas por revisar: se marca y se encuadra junto a su lugar. */
+  readonly foco = input<FocoChecada | null>(null);
   readonly actualizar = output<void>();
+  readonly quitarFoco = output<void>();
 
   protected readonly filtros = FILTROS;
   protected readonly etqEstado = ETQ_ESTADO;
+  protected readonly etqChecada = ETQ_CHECADA;
+  protected readonly fecha = fecha;
+  protected readonly hora = hora;
+
+  /** El lugar de la persona más cercano a la checada (si no tiene asignados, la sede más cercana). */
+  private readonly focoLugar = computed(() => {
+    const f = this.foco();
+    if (!f) return null;
+    const asignados = this.ubicaciones().find((u) => u.empleadoId === f.empleadoId)?.lugaresAsignados ?? [];
+    const candidatos = this.lugares().filter((l) => l.latitud != null && l.longitud != null && (asignados.length ? asignados.includes(l.nombre) : l.tipo === 'Sede'));
+    if (!candidatos.length) return null;
+    const punto = L.latLng(f.latitud, f.longitud);
+    return candidatos
+      .map((l) => ({ lugar: l, metros: punto.distanceTo([l.latitud!, l.longitud!]) }))
+      .reduce((a, b) => (b.metros < a.metros ? b : a));
+  });
+
+  protected readonly resumenFoco = computed(() => {
+    const c = this.focoLugar();
+    if (!c) return '';
+    return c.metros <= (c.lugar.radioMetros ?? 100) ? `dentro del radio de ${c.lugar.nombre}` : `a ${distancia(c.metros)} de ${c.lugar.nombre}`;
+  });
   protected readonly filtro = signal<Filtro>('Todos');
   protected readonly busqueda = signal('');
   private readonly contenedor = viewChild.required<ElementRef<HTMLElement>>('mapa');
@@ -105,6 +141,9 @@ export class MapaLugaresComponent implements AfterViewInit, OnDestroy {
   private readonly pinesLugar = L.featureGroup();
   private readonly personas = L.featureGroup();
   private readonly seleccion = L.layerGroup();
+  private readonly capaFoco = L.layerGroup();
+  /** Para encuadrar una sola vez por checada (y otra vez si llega su lugar después). */
+  private focoEncuadrado = '';
   private readonly marcadores = new Map<string, L.Marker>();
   private readonly marcadoresLugar = new Map<string, L.Marker>();
   private colores?: Record<EstadoUbicacion, string>;
@@ -121,6 +160,11 @@ export class MapaLugaresComponent implements AfterViewInit, OnDestroy {
       this.ubicaciones();
       if (this.mapa) this.marcarSeleccion(u);
     });
+    effect(() => {
+      const f = this.foco();
+      this.focoLugar();
+      if (this.mapa) this.marcarFoco(f);
+    });
   }
 
   ngAfterViewInit() {
@@ -132,8 +176,51 @@ export class MapaLugaresComponent implements AfterViewInit, OnDestroy {
     this.seleccion.addTo(this.mapa);
     this.pinesLugar.addTo(this.mapa);
     this.personas.addTo(this.mapa);
+    this.capaFoco.addTo(this.mapa);
     this.dibujar(this.lugares(), this.visibles());
+    this.marcarFoco(this.foco());
     setTimeout(() => this.mapa?.invalidateSize());
+  }
+
+  /** La checada en revisión: su punto, un pulso y la línea hasta su lugar más cercano; el mapa los encuadra. */
+  private marcarFoco(f: FocoChecada | null) {
+    this.capaFoco.clearLayers();
+    if (!f || !this.mapa) { this.focoEncuadrado = ''; return; }
+    const rojo = this.color('--ck-color-danger', '#c0392b');
+    const pos: L.LatLngTuple = [f.latitud, f.longitud];
+    L.marker(pos, {
+      interactive: false, keyboard: false, zIndexOffset: -10,
+      icon: L.divIcon({ className: 'ck-pulso', html: `<span style="--c:${rojo}"></span>`, iconSize: [56, 56], iconAnchor: [28, 28] }),
+    }).addTo(this.capaFoco);
+    const marcador = L.marker(pos, { icon: this.pin(rojo, 'persona', true), zIndexOffset: 1100, title: f.nombre })
+      .bindPopup(this.popupFoco(f))
+      .addTo(this.capaFoco);
+    const cercano = this.focoLugar();
+    const destino: L.LatLngTuple | null = cercano ? [cercano.lugar.latitud!, cercano.lugar.longitud!] : null;
+    if (destino) L.polyline([pos, destino], { color: rojo, weight: 3, dashArray: '2 8', lineCap: 'round', interactive: false }).addTo(this.capaFoco);
+
+    const clave = `${f.empleadoId}|${f.hora}|${cercano?.lugar.id ?? ''}`;
+    if (clave === this.focoEncuadrado) return;
+    this.focoEncuadrado = clave;
+    this.ajustado = true;
+    // Al llegar desde otra pantalla el mapa todavía no tiene su tamaño final: se recalcula antes de encuadrar.
+    setTimeout(() => {
+      if (!this.mapa) return;
+      this.mapa.invalidateSize();
+      if (destino) this.mapa.fitBounds(L.latLngBounds([pos, destino]).pad(0.4), { maxZoom: 16 });
+      else this.mapa.setView(pos, 16);
+      marcador.openPopup();
+    }, 350);
+  }
+
+  private popupFoco(f: FocoChecada) {
+    const filas = [
+      `<strong>${escapar(f.nombre)}</strong>`,
+      `Checada por revisar: ${escapar(ETQ_CHECADA[f.tipo])} del ${fecha(f.hora)} a las ${hora(f.hora)}`,
+      `Registrada en: ${escapar(f.lugar)}`,
+    ];
+    if (this.resumenFoco()) filas.push(escapar(this.resumenFoco()));
+    return filas.join('<br>');
   }
 
   ngOnDestroy() { this.mapa?.remove(); }

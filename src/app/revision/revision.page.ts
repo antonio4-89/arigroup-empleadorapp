@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { IonButton, IonSearchbar } from '@ionic/angular';
 import {
   CLR_DECISION, Checada, ChecadorApi, ClaseRetardo, CkPageComponent, CkPaginadorComponent, CkStatusComponent, DESCANSO_MINIMO_MIN, DecisionRevision, ETQ_CHECADA,
@@ -7,6 +8,7 @@ import {
 } from '@checador/shared';
 
 import { MotivoService } from '../comun/motivo.service';
+import { FocoMapaService } from '../lugares/foco-mapa.service';
 
 type Filtro = 'revisar' | 'retardos' | 'revisadas' | 'todas';
 type Lugar = '' | 'casa' | 'sede';
@@ -19,6 +21,8 @@ type Clase = '' | ClaseRetardo | 'Corta';
 })
 export class RevisionPage {
   private readonly api = inject(ChecadorApi);
+  private readonly router = inject(Router);
+  private readonly focoMapa = inject(FocoMapaService);
   private readonly motivoSrv = inject(MotivoService);
   protected readonly todas = signal<Checada[]>([]);
   protected readonly seleccion = signal<ReadonlySet<string>>(new Set());
@@ -94,6 +98,13 @@ export class RevisionPage {
   protected buscar(v: string) { this.busqueda.set(v); this.pag.reiniciar(); }
 
   protected motivo(c: Checada) { return c.motivos[0] || '—'; }
+
+  /** Abre el mapa de Lugares con esta checada: dónde se registró y qué tan lejos quedó de su lugar. */
+  protected async verEnMapa(c: Checada): Promise<void> {
+    if (!c.posicion) return;
+    this.focoMapa.mostrar({ empleadoId: c.empleadoId, nombre: c.empleado, tipo: c.tipo, hora: c.horaServidor, lugar: c.lugar, ...c.posicion });
+    await this.router.navigateByUrl('/lugares');
+  }
 
   // ── Selección y decisiones ─────────────────────────────────────
 

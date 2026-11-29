@@ -1,7 +1,7 @@
 import { Component, Input, computed, inject, signal } from '@angular/core';
 import type { OnInit } from '@angular/core';
 import { ChecadorApi, CkInputComponent, CkOpcionComponent, CkSelectComponent, ETQ_MODALIDAD, fechaLocal } from '@checador/shared';
-import type { Empleado, Modalidad, Turno } from '@checador/shared';
+import type { Empleado, Modalidad, NuevoEmpleado, Turno, UsuarioAdmin } from '@checador/shared';
 import { IonButton, ModalController } from '@ionic/angular';
 
 /** Valor de la opción que abre un campo para escribir un área o una sede que todavía no existe. */
@@ -10,8 +10,8 @@ const OTRA = '__otra';
 const CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const sinMayusculas = (s: string) => s.trim().toLowerCase();
 
-type Campo = 'numero' | 'ingreso' | 'nombre' | 'correo' | 'puesto' | 'area' | 'areaNueva' | 'sede' | 'sedeNueva' | 'turno';
-const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: '', correo: '', puesto: '', area: '', areaNueva: '', sede: '', sedeNueva: '', turno: '' };
+type Campo = 'numero' | 'ingreso' | 'nombre' | 'correo' | 'puesto' | 'area' | 'areaNueva' | 'sede' | 'turno';
+const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: '', correo: '', puesto: '', area: '', areaNueva: '', sede: '', turno: '' };
 
 /** Alta manual de un colaborador: los mismos datos que una fila de la importación. */
 @Component({
@@ -20,8 +20,13 @@ const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: ''
   template: `
     <form class="ck-form-sheet" novalidate (submit)="$event.preventDefault(); guardar()">
       <header class="ck-form-sheet__head">
-        <h2 class="ck-sheet__title">Nuevo colaborador</h2>
-        <span class="ck-text-sm ck-text-muted">Recibirá una invitación por correo para activar su cuenta en la app.</span>
+        @if (cuenta; as c) {
+          <h2 class="ck-sheet__title">Dar de alta como colaborador</h2>
+          <span class="ck-text-sm ck-text-muted">{{ c.nombre }} checará en la app con su misma cuenta: entra con su usuario, su correo o este número. En el portal todo sigue igual.</span>
+        } @else {
+          <h2 class="ck-sheet__title">Nuevo colaborador</h2>
+          <span class="ck-text-sm ck-text-muted">Recibirá una invitación por correo para activar su cuenta en la app.</span>
+        }
       </header>
 
       <div class="ck-grid">
@@ -32,7 +37,7 @@ const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: ''
       <ck-input label="Nombre completo" placeholder="Ej. Rosa Méndez Aguilar" [maxlength]="150" autocapitalize="words" autocomplete="off"
         [value]="nombre()" [error]="err().nombre" (cambio)="nombre.set($event)" />
       <ck-input label="Correo" type="email" placeholder="nombre@empresa.mx" [maxlength]="150" autocomplete="off" autocapitalize="off"
-        [value]="correo()" [error]="err().correo" (cambio)="correo.set($event)" />
+        [readonly]="!!cuenta" [helper]="cuenta ? 'El de su cuenta del portal.' : ''" [value]="correo()" [error]="err().correo" (cambio)="correo.set($event)" />
 
       <div class="ck-grid">
         <ck-input label="Puesto" placeholder="Ej. Auxiliar contable" [maxlength]="100" [value]="puesto()" [error]="err().puesto" (cambio)="puesto.set($event)" />
@@ -45,12 +50,7 @@ const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: ''
         }
         <ck-select label="Sede" placeholder="Elige la sede" [value]="sede()" [error]="err().sede" (cambio)="sede.set($event)">
           @for (s of sedes(); track s) { <ck-opcion [valor]="s" [etiqueta]="s" /> }
-          <ck-opcion [valor]="otra" etiqueta="Otra sede…" />
         </ck-select>
-        @if (sede() === otra) {
-          <ck-input label="Nombre de la sede" helper="Agrégala también en Lugares para que pueda checar ahí." [maxlength]="100"
-            [value]="sedeNueva()" [error]="err().sedeNueva" (cambio)="sedeNueva.set($event)" />
-        }
         <ck-select label="Modalidad" [value]="modalidad()" (cambio)="modalidad.set($any($event))">
           @for (m of modalidades; track m[0]) { <ck-opcion [valor]="m[0]" [etiqueta]="m[1]" /> }
         </ck-select>
@@ -58,6 +58,9 @@ const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: ''
           @for (t of turnos(); track t.id) { <ck-opcion [valor]="t.id" etiqueta="{{ t.nombre }} · {{ t.entrada }} – {{ t.salida }}" /> }
         </ck-select>
       </div>
+      <p class="ck-text-sm ck-text-muted">
+        {{ sedes().length ? 'Las sedes son las de Lugares. ¿Falta una? Agrégala ahí con su ubicación y su radio.' : 'Todavía no hay sedes: agrégalas primero en Lugares, con su ubicación y su radio.' }}
+      </p>
       @if (turno(); as t) {
         <p class="ck-text-sm ck-text-muted">Jornada {{ t.tipo.toLowerCase() }} · {{ t.diasLaborales }} · comida de {{ t.comidaMin }} min · tolerancia de {{ t.toleranciaMin }} min.</p>
       }
@@ -65,13 +68,15 @@ const SIN_ERRORES: Record<Campo, string> = { numero: '', ingreso: '', nombre: ''
       @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
       <footer class="ck-form-sheet__actions">
         <ion-button fill="clear" color="medium" (click)="cancelar()">Cancelar</ion-button>
-        <ion-button type="submit" [disabled]="guardando()">Dar de alta y enviar invitación</ion-button>
+        <ion-button type="submit" [disabled]="guardando()">{{ cuenta ? 'Dar de alta como colaborador' : 'Dar de alta y enviar invitación' }}</ion-button>
       </footer>
     </form>
   ` })
 export class NuevoEmpleadoSheet implements OnInit {
   /** Colaboradores actuales: para sugerir el siguiente número y avisar de repetidos antes de enviar. */
   @Input() empleados: Empleado[] = [];
+  /** Cuenta del portal (RH, administración…) a la que se le crea su ficha: checa en la app con esa misma cuenta. */
+  @Input() cuenta: UsuarioAdmin | null = null;
   private readonly api = inject(ChecadorApi);
   private readonly ctrl = inject(ModalController);
   protected readonly otra = OTRA;
@@ -90,7 +95,6 @@ export class NuevoEmpleadoSheet implements OnInit {
   protected readonly area = signal('');
   protected readonly areaNueva = signal('');
   protected readonly sede = signal('');
-  protected readonly sedeNueva = signal('');
   protected readonly modalidad = signal<Modalidad>('Presencial');
   protected readonly turnoId = signal('');
 
@@ -115,8 +119,7 @@ export class NuevoEmpleadoSheet implements OnInit {
     if (!this.puesto().trim()) p.puesto = 'Escribe el puesto.';
     if (!this.area()) p.area = 'Elige el área.';
     else if (this.area() === OTRA && !this.areaNueva().trim()) p.areaNueva = 'Escribe el nombre del área.';
-    if (!this.sede()) p.sede = 'Elige la sede.';
-    else if (this.sede() === OTRA && !this.sedeNueva().trim()) p.sedeNueva = 'Escribe el nombre de la sede.';
+    if (!this.sede()) p.sede = this.sedes().length ? 'Elige la sede.' : 'Agrega primero la sede en Lugares.';
     if (!this.turno()) p.turno = 'Elige el turno.';
     return p;
   });
@@ -125,11 +128,16 @@ export class NuevoEmpleadoSheet implements OnInit {
   async ngOnInit(): Promise<void> {
     const numeros = this.empleados.map((e) => Number(e.numero)).filter((n) => Number.isInteger(n) && n > 0);
     if (numeros.length) this.numero.set(String(Math.max(...numeros) + 1));
+    if (this.cuenta) {
+      this.nombre.set(this.cuenta.nombre);
+      this.correo.set(this.cuenta.correo);
+      this.puesto.set(this.cuenta.puesto);
+    }
     const [turnos, catalogos, lugares] = await Promise.all([this.api.turnos(), this.api.catalogosUsuarios(), this.api.lugares()]);
     this.turnos.set(turnos);
     this.areas.set(catalogos.areas);
-    const sedes = new Set([...catalogos.sedes, ...lugares.filter((l) => l.tipo === 'Sede').map((l) => l.nombre)]);
-    this.sedes.set([...sedes].sort((a, b) => a.localeCompare(b, 'es')));
+    // Solo las sedes de Lugares: ahí están su ubicación y su radio para validar las checadas.
+    this.sedes.set(lugares.filter((l) => l.tipo === 'Sede').map((l) => l.nombre).sort((a, b) => a.localeCompare(b, 'es')));
   }
 
   protected cancelar(): Promise<boolean> { return this.ctrl.dismiss(null, 'cancelada'); }
@@ -141,10 +149,11 @@ export class NuevoEmpleadoSheet implements OnInit {
     const t = this.turno()!;
     this.guardando.set(true);
     try {
-      const nuevo = await this.api.altaEmpleado({
+      const datos: NuevoEmpleado = {
         numero: this.numero().trim(), nombre: this.nombre().trim(), correo: sinMayusculas(this.correo()), puesto: this.puesto().trim(),
-        departamento: (this.area() === OTRA ? this.areaNueva() : this.area()).trim(), sede: (this.sede() === OTRA ? this.sedeNueva() : this.sede()).trim(),
-        modalidad: this.modalidad(), tipoJornada: t.tipo, turnoId: t.id, fechaIngreso: this.ingreso() });
+        departamento: (this.area() === OTRA ? this.areaNueva() : this.area()).trim(), sede: this.sede(),
+        modalidad: this.modalidad(), tipoJornada: t.tipo, turnoId: t.id, fechaIngreso: this.ingreso() };
+      const nuevo = this.cuenta ? await this.api.altaColaboradorDeCuenta(this.cuenta.id, datos) : await this.api.altaEmpleado(datos);
       await this.ctrl.dismiss(nuevo, 'alta');
     } catch (e) {
       this.error.set((e as Error).message);

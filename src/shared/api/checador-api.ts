@@ -131,6 +131,8 @@ export abstract class ChecadorApi {
   abstract cambiarEstadoUsuario(id: string, activo: boolean, motivo: string): Promise<UsuarioAdmin>;
   abstract reenviarInvitacion(id: string): Promise<UsuarioAdmin>;
   abstract restablecerDobleFactor(id: string): Promise<UsuarioAdmin>;
+  /** Crea la ficha de colaborador de una cuenta del portal: desde ahí también checa en la app con la misma cuenta. */
+  abstract altaColaboradorDeCuenta(id: string, datos: NuevoEmpleado): Promise<Empleado>;
   abstract arco(): Promise<SolicitudArco[]>;
   abstract atenderArco(id: string, respuesta: string): Promise<SolicitudArco>;
   abstract turnos(): Promise<Turno[]>;

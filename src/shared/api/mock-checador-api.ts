@@ -1032,6 +1032,20 @@ export class MockChecadorApi extends ChecadorApi {
     return espera(u);
   }
 
+  async altaColaboradorDeCuenta(id: string, datos: NuevoEmpleado): Promise<Empleado> {
+    const u = this.usuariosDb.find((x) => x.id === id);
+    if (!u) return falla('Usuario no encontrado.');
+    if (!this.esYo(u)) {
+      const error = this.validarGestion(u.rol);
+      if (error) return falla(error);
+    }
+    if (u.externo) return falla('Una cuenta externa no es de un colaborador: no checa en la app.');
+    if (u.empleadoId) return falla('Esta cuenta ya tiene ficha de colaborador.');
+    const nuevo = await this.altaEmpleado({ ...datos, correo: u.correo });
+    u.empleadoId = nuevo.id;
+    return nuevo;
+  }
+
   async restablecerDobleFactor(id: string): Promise<UsuarioAdmin> {
     const u = this.usuariosDb.find((x) => x.id === id);
     if (!u) return falla('Usuario no encontrado.');
@@ -1422,6 +1436,7 @@ export class MockChecadorApi extends ChecadorApi {
     if (this.empleadosDb.some((e) => e.correo.toLowerCase() === correo)) return falla(`El correo ${correo} ya tiene cuenta.`);
     const t = this.turnosDb.find((x) => x.id === d.turnoId);
     if (!t) return falla('El turno no existe.');
+    if (!LUGARES.some((l) => l.tipo === 'Sede' && l.nombre.toLowerCase() === d.sede.trim().toLowerCase())) return falla(`La sede “${d.sede.trim()}” no está dada de alta. Agrégala en Lugares.`);
     const nuevo: Empleado = {
       ...d, id: nuevoId('e'), numero, correo, nombre: d.nombre.trim(), tipoJornada: t.tipo, horario: `${t.entrada} – ${t.salida}`, cuenta: 'Invitada', estadoHoy: 'Ausente',
     };

@@ -5,7 +5,7 @@
   </ion-segment>
 
   @if (vista() === 'mapa') {
-    <app-mapa-lugares [lugares]="lugares()" [ubicaciones]="ubicaciones()" [actualizado]="actualizado()" (actualizar)="actualizar()" />
+    <app-mapa-lugares [lugares]="lugares()" [ubicaciones]="ubicaciones()" [actualizado]="actualizado()" [foco]="foco()" (actualizar)="actualizar()" (quitarFoco)="foco.set(null)" />
   } @else {
   <h2 class="ck-section-title">Solicitudes por revisar</h2>
   <div class="ck-table-wrap">
@@ -34,13 +34,14 @@
   </div>
 
   <div class="ck-section-head">
-    <h2 class="ck-section-title">Lugares de la empresa</h2>
-    <ion-button *ckPuede="'configurar'" size="small" (click)="abrirLugar(null)">Agregar lugar</ion-button>
+    <h2 class="ck-section-title">Sedes de la empresa</h2>
+    <ion-button *ckPuede="'configurar'" size="small" (click)="abrirLugar(null)">Agregar sede</ion-button>
   </div>
+  <p class="ck-text-sm ck-text-muted">El home office, los clientes y las rutas los pide cada colaborador desde su app; al aprobarlos quedan en su detalle, en Colaboradores.</p>
   @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
   @if (aviso()) { <p class="ck-notice ck-notice--ok" role="status">{{ aviso() }}</p> }
   <div class="ck-grid">
-    @for (l of lugares(); track l.id) {
+    @for (l of sedes(); track l.id) {
       <article class="ck-card ck-stack">
         <div class="ck-row ck-row--between">
           <h2 class="ck-card__title">{{ l.nombre }}</h2>
@@ -53,7 +54,7 @@
           <dt>Asignados</dt><dd>{{ l.empleadosAsignados }} colaborador(es)</dd>
           @if (l.redes.length) { <dt>Redes</dt><dd>{{ l.redes.join(' · ') }}</dd> }
         </dl>
-        @if (permisos.puede('configurar') && admiteKioscos(l)) {
+        @if (permisos.puede('configurar')) {
           <section class="ck-kioscos" [attr.aria-label]="'Kioscos de ' + l.nombre">
             <div class="ck-row ck-row--between">
               <strong class="ck-text-sm">Kioscos</strong>
@@ -76,10 +77,12 @@
           </section>
         }
         <div class="ck-turno__acciones" *ckPuede="'configurar'">
-          <ion-button size="small" fill="outline" [attr.aria-label]="'Editar lugar ' + l.nombre" (click)="abrirLugar(l)">Editar</ion-button>
-          <ion-button size="small" fill="outline" color="danger" [attr.aria-label]="'Eliminar lugar ' + l.nombre" (click)="eliminarLugar(l)">Eliminar</ion-button>
+          <ion-button size="small" fill="outline" [attr.aria-label]="'Editar sede ' + l.nombre" (click)="abrirLugar(l)">Editar</ion-button>
+          <ion-button size="small" fill="outline" color="danger" [attr.aria-label]="'Eliminar sede ' + l.nombre" (click)="eliminarLugar(l)">Eliminar</ion-button>
         </div>
       </article>
+    } @empty {
+      <p class="ck-text-muted">Todavía no hay sedes. Agrega la primera para que el personal pueda checar ahí.</p>
     }
   </div>
   }

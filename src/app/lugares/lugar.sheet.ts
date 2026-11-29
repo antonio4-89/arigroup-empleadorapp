@@ -1,7 +1,7 @@
-import { AfterViewInit, Component, ElementRef, Input, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, Input, OnDestroy, OnInit, effect, inject, signal, viewChild } from '@angular/core';
 import { IonButton, ModalController } from '@ionic/angular';
 import * as L from 'leaflet';
-import { ChecadorApi, CkInputComponent, CkOpcionComponent, CkSelectComponent, ETQ_LUGAR, LugarPermitido, TipoLugar } from '@checador/shared';
+import { ChecadorApi, CkInputComponent, CkOpcionComponent, CkSelectComponent, LugarPermitido } from '@checador/shared';
 
 @Component({
   selector: 'app-lugar-sheet',
@@ -9,39 +9,34 @@ import { ChecadorApi, CkInputComponent, CkOpcionComponent, CkSelectComponent, ET
   template: `
     <form class="ck-form-sheet" (submit)="$event.preventDefault(); guardar()">
       <header class="ck-form-sheet__head">
-        <h2 class="ck-sheet__title">{{ lugar ? 'Editar lugar' : 'Nuevo lugar' }}</h2>
-        @if (lugar && lugar.empleadosAsignados) { <span class="ck-text-sm ck-text-muted">Los cambios aplican a los {{ lugar.empleadosAsignados }} colaboradores asignados, de aquí en adelante.</span> }
-      </header>
-      <ck-input label="Nombre" placeholder="Ej. Bodega Tultitlán" [maxlength]="150" [value]="nombre()" (cambio)="nombre.set($event)" />
-      <div class="ck-grid">
-        <ck-select label="Tipo" [value]="tipo()" (cambio)="tipo.set($any($event))">
-          @for (t of tipos; track t) { <ck-opcion [valor]="t" [etiqueta]="etq[t]" /> }
-        </ck-select>
-        @if (conMapa()) {
-          <ck-select label="Radio permitido" [value]="radio()" (cambio)="radio.set(+$event)">
-            @for (r of radios; track r) { <ck-opcion [valor]="r" etiqueta="{{ r }} m" /> }
-          </ck-select>
+        <h2 class="ck-sheet__title">{{ lugar ? 'Editar sede' : 'Nueva sede' }}</h2>
+        @if (lugar && lugar.empleadosAsignados) {
+          <span class="ck-text-sm ck-text-muted">Los cambios aplican a los {{ lugar.empleadosAsignados }} colaboradores asignados, de aquí en adelante.</span>
+        } @else if (!lugar) {
+          <span class="ck-text-sm ck-text-muted">Oficina, planta o bodega de la empresa. El home office, los clientes y las rutas los pide cada colaborador desde su app.</span>
         }
+      </header>
+      <div class="ck-grid">
+        <ck-input label="Nombre" placeholder="Ej. Bodega Tultitlán" [maxlength]="150" [value]="nombre()" (cambio)="nombre.set($event)" />
+        <ck-select label="Radio permitido" [value]="radio()" (cambio)="radio.set(+$event)">
+          @for (r of radios; track r) { <ck-opcion [valor]="r" etiqueta="{{ r }} m" /> }
+        </ck-select>
       </div>
       <ck-input label="Dirección" placeholder="Calle, número, colonia y municipio" [maxlength]="500" [value]="direccion()" (cambio)="direccion.set($event)" />
 
-      @if (conMapa()) {
-        <div class="ck-lugar-mapa">
-          <div #mapa class="ck-lugar-mapa__mapa" role="application" aria-label="Mapa para marcar el lugar"></div>
-          <span class="ck-text-sm ck-text-muted">Toca el mapa para colocar el pin, o arrástralo. Se usa para validar las checadas dentro del radio.</span>
-        </div>
-        <div class="ck-grid">
-          <ck-input label="Latitud" type="number" [value]="latitud()" (cambio)="escribir('lat', $event)" />
-          <ck-input label="Longitud" type="number" [value]="longitud()" (cambio)="escribir('lon', $event)" />
-        </div>
-      } @else {
-        <p class="ck-text-sm ck-text-muted">Una ruta itinerante no tiene punto fijo: no se valida contra un radio.</p>
-      }
+      <div class="ck-lugar-mapa">
+        <div #mapa class="ck-lugar-mapa__mapa" role="application" aria-label="Mapa para marcar la sede"></div>
+        <span class="ck-text-sm ck-text-muted">Toca el mapa para colocar el pin, o arrástralo. Se usa para validar las checadas dentro del radio.</span>
+      </div>
+      <div class="ck-grid">
+        <ck-input label="Latitud" type="number" [value]="latitud()" (cambio)="escribir('lat', $event)" />
+        <ck-input label="Longitud" type="number" [value]="longitud()" (cambio)="escribir('lon', $event)" />
+      </div>
 
       @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
       <footer class="ck-form-sheet__actions">
         <ion-button fill="clear" color="medium" (click)="cancelar()">Cancelar</ion-button>
-        <ion-button type="submit" [disabled]="guardando()">{{ lugar ? 'Guardar cambios' : 'Crear lugar' }}</ion-button>
+        <ion-button type="submit" [disabled]="guardando()">{{ lugar ? 'Guardar cambios' : 'Crear sede' }}</ion-button>
       </footer>
     </form>
   ` })
@@ -49,18 +44,14 @@ export class LugarSheet implements OnInit, AfterViewInit, OnDestroy {
   @Input() lugar: LugarPermitido | null = null;
   private readonly api = inject(ChecadorApi);
   private readonly ctrl = inject(ModalController);
-  protected readonly etq = ETQ_LUGAR;
-  protected readonly tipos: TipoLugar[] = ['Sede', 'HomeOffice', 'Cliente', 'Itinerante'];
   protected readonly radios = [50, 100, 150, 200, 300, 500, 1000, 2000];
   protected readonly nombre = signal('');
-  protected readonly tipo = signal<TipoLugar>('Sede');
   protected readonly direccion = signal('');
   protected readonly radio = signal(150);
   protected readonly latitud = signal('');
   protected readonly longitud = signal('');
   protected readonly error = signal('');
   protected readonly guardando = signal(false);
-  protected readonly conMapa = computed(() => this.tipo() !== 'Itinerante');
   private readonly contenedor = viewChild<ElementRef<HTMLElement>>('mapa');
 
   private mapa?: L.Map;
@@ -81,7 +72,6 @@ export class LugarSheet implements OnInit, AfterViewInit, OnDestroy {
     const l = this.lugar;
     if (!l) return;
     this.nombre.set(l.nombre);
-    this.tipo.set(l.tipo);
     this.direccion.set(l.direccion);
     this.radio.set(l.radioMetros ?? 150);
     this.latitud.set(l.latitud != null ? String(l.latitud) : '');
@@ -137,10 +127,10 @@ export class LugarSheet implements OnInit, AfterViewInit, OnDestroy {
   protected async guardar() {
     this.error.set('');
     this.guardando.set(true);
-    const conMapa = this.conMapa();
+    // RH solo da de alta sedes; los demás lugares los pide cada colaborador desde su app.
     const datos = {
-      nombre: this.nombre(), tipo: this.tipo(), direccion: this.direccion(), radioMetros: conMapa ? this.radio() : undefined,
-      latitud: conMapa && this.latitud() !== '' ? Number(this.latitud()) : undefined, longitud: conMapa && this.longitud() !== '' ? Number(this.longitud()) : undefined,
+      nombre: this.nombre(), tipo: 'Sede' as const, direccion: this.direccion(), radioMetros: this.radio(),
+      latitud: this.latitud() !== '' ? Number(this.latitud()) : undefined, longitud: this.longitud() !== '' ? Number(this.longitud()) : undefined,
     };
     try {
       if (this.lugar) await this.api.modificarLugar(this.lugar.id, datos); else await this.api.crearLugar(datos);

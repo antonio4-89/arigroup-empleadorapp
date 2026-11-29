@@ -1,8 +1,9 @@
 import { Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import {
   IonBadge, IonButton, IonContent, IonLabel, IonSearchbar, IonSegment, IonSegmentButton, ModalController } from '@ionic/angular';
-import { CLR_ESTADO_CUENTA, CLR_ROL, CatalogosUsuarios, ChecadorApi, CkFechaComponent, CkIconComponent, DatosUsuario, ETQ_ACCION, ETQ_ESTADO_CUENTA, ETQ_METODO_2FA, ETQ_ROL, ETQ_SECCION, Empleado, EventoAuditoria, FechaPipe, HoraPipe, PERMISOS, PermisosService, Rol, TipoAlcance, UsuarioAdmin, textoAlcance, CkInputComponent, CkSelectComponent, CkOpcionComponent, ConfirmarService } from '@checador/shared';
+import { CLR_ESTADO_CUENTA, CLR_ROL, CatalogosUsuarios, ChecadorApi, CkFechaComponent, CkIconComponent, DatosUsuario, ETQ_ACCION, ETQ_ESTADO_CUENTA, ETQ_METODO_2FA, ETQ_ROL, ETQ_SECCION, Empleado, EventoAuditoria, FechaPipe, HoraPipe, PERMISOS, PermisosService, Rol, SessionService, TipoAlcance, UsuarioAdmin, textoAlcance, CkInputComponent, CkSelectComponent, CkOpcionComponent, ConfirmarService } from '@checador/shared';
 import { MotivoService } from '../comun/motivo.service';
+import { NuevoEmpleadoSheet } from '../empleados/nuevo-empleado.sheet';
 
 type Modo = 'ver' | 'editar';
 
@@ -54,6 +55,13 @@ export const diasParaVencer = (u: Pick<UsuarioAdmin, 'vigenciaHasta'>) =>
             <dt>Último acceso</dt><dd>{{ x.ultimoAcceso ? (x.ultimoAcceso | ckFecha) + ' ' + (x.ultimoAcceso | ckHora) : 'Nunca' }}</dd>
             <dt>Alta</dt><dd>{{ x.creado | ckFecha }} · {{ x.creadoPor }}</dd>
           </dl>
+
+          @if (puedeDarFicha(x)) {
+            <section class="ck-stack ck-user-sheet__ficha">
+              <p class="ck-notice">No tiene ficha de colaborador, así que no puede checar en la app. Si también trabaja con horario, dale de alta como colaborador: entrará a la app con esta misma cuenta.</p>
+              <ion-button size="small" fill="outline" [disabled]="ocupado()" (click)="altaColaborador(x)"><ck-icon slot="start" name="user-plus" />Dar de alta como colaborador</ion-button>
+            </section>
+          }
 
           <section class="ck-stack">
             <h3 class="ck-section-title">Qué puede hacer</h3>
@@ -212,6 +220,7 @@ export class UsuarioSheet implements OnInit {
   private readonly confirmar = inject(ConfirmarService);
   private readonly motivos = inject(MotivoService);
   protected readonly permisos = inject(PermisosService);
+  private readonly sesion = inject(SessionService);
 
   protected readonly perfiles = PERMISOS;
   protected readonly etqRol = ETQ_ROL;
@@ -287,7 +296,23 @@ export class UsuarioSheet implements OnInit {
   protected empleadoVinculado(x: UsuarioAdmin) {
     if (x.externo) return 'Externo, no es colaborador';
     const e = this.empleados.find((y) => y.id === x.empleadoId);
-    return e ? `No. ${e.numero} · ${e.departamento} · ${e.sede}` : 'Sin vincular';
+    return e ? `No. ${e.numero} · ${e.departamento} · ${e.sede}` : 'Sin ficha: no checa en la app';
+  }
+
+  /** RH o administración que también trabajan con horario: se les crea su ficha y checan en la app con la misma cuenta. */
+  protected puedeDarFicha(x: UsuarioAdmin): boolean {
+    return !x.externo && !x.empleadoId && x.estado !== 'Inactivo' && (this.permisos.puedeGestionar(x.rol) || x.id === this.sesion.usuario()?.id);
+  }
+
+  protected async altaColaborador(x: UsuarioAdmin): Promise<void> {
+    const m = await this.ctrl.create({ component: NuevoEmpleadoSheet, componentProps: { empleados: this.empleados, cuenta: x }, cssClass: 'ck-modal-form' });
+    await m.present();
+    const { role, data } = await m.onDidDismiss<Empleado>();
+    if (role !== 'alta' || !data) return;
+    this.empleados = [...this.empleados, data];
+    this.u.set({ ...x, empleadoId: data.id });
+    this.huboCambios = true;
+    this.aviso.set(`${x.nombre} ya es colaborador (No. ${data.numero}): checa en la app con su misma cuenta.`);
   }
 
   protected elegirRol(r: Rol) {

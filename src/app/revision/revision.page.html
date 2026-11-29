@@ -122,7 +122,12 @@
               <td class="nw">{{ c.horaServidor | ckFecha }} {{ c.horaServidor | ckHora }}</td>
               <td>{{ c.empleado }}@if (c.retardo) { <div class="ck-late">Retardo {{ c.retardo.minutos }} min</div> }</td>
               <td>{{ etqChecada[c.tipo] }}</td>
-              <td>{{ c.lugar }}</td>
+              <td>
+                {{ c.lugar }}
+                @if (c.posicion) {
+                  <div><button type="button" class="ck-link ck-text-sm" [attr.aria-label]="'Ver en el mapa la checada de ' + c.empleado" (click)="verEnMapa(c)">Ver en el mapa</button></div>
+                }
+              </td>
               <td><ck-status [validacion]="c.validacion" /></td>
               <td>{{ motivo(c) }}@if (c.motivos.length > 1) { <span class="ck-text-muted"> +{{ c.motivos.length - 1 }}</span> }</td>
               <td>

@@ -9,6 +9,7 @@ import { SessionService } from '../auth/session.service';
 import { CkInputComponent } from './ck-input.component';
 
 const SIN_PORTAL = 'Esta cuenta es de colaborador y no tiene acceso al Portal RH. Para checar y hacer trámites usa la app Colaborador.';
+const SIN_FICHA = 'Tu cuenta es del Portal RH y todavía no tiene ficha de colaborador, así que no puede checar. Pide que te den de alta como colaborador desde Usuarios del portal.';
 
 @Component({
   selector: 'ck-login',
@@ -84,11 +85,12 @@ export class LoginPage {
     await this.ejecutar(async () => {
       const usuario = await this.api.verificar2fa(this.codigo());
       // La API ya lo rechaza en el paso 1; esto cubre una API anterior que no lo hacía.
-      if (this.rol !== 'empleado' && usuario.rol === 'Empleado') {
+      const rechazo = this.rol === 'empleado' ? (usuario.empleadoId ? '' : SIN_FICHA) : usuario.rol === 'Empleado' ? SIN_PORTAL : '';
+      if (rechazo) {
         await this.api.salir();
         this.paso.set(1);
         this.codigo.set('');
-        throw new Error(SIN_PORTAL);
+        throw new Error(rechazo);
       }
       this.sesion.iniciar(usuario);
       await this.router.navigateByUrl('/');

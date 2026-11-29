@@ -5,6 +5,8 @@ import { ConfirmarService, CLR_APROBACION, Checada, ChecadorApi, CkIconComponent
 import { MotivoService } from '../comun/motivo.service';
 import { KioscoSheet } from './kiosco.sheet';
 import { LugarSheet } from './lugar.sheet';
+import { FocoMapaService } from './foco-mapa.service';
+import type { FocoChecada } from './foco-mapa.service';
 import { MapaLugaresComponent } from './mapa-lugares.component';
 
 @Component({
@@ -22,6 +24,8 @@ export class LugaresPage implements OnDestroy {
   protected readonly aviso = signal('');
   protected readonly error = signal('');
   protected readonly lugares = signal<LugarPermitido[]>([]);
+  /** RH administra solo las sedes; el home office, los clientes y las rutas de cada persona están en su detalle. */
+  protected readonly sedes = computed(() => this.lugares().filter((l) => l.tipo === 'Sede'));
   protected readonly solicitudes = signal<SolicitudLugar[]>([]);
   protected readonly kioscos = signal<KioscoConfig[]>([]);
   /** Kioscos agrupados por lugar. */
@@ -38,12 +42,26 @@ export class LugaresPage implements OnDestroy {
   protected readonly etq = ETQ_LUGAR;
   protected readonly etqEstado = ETQ_APROBACION;
   protected readonly clrEstado = CLR_APROBACION;
+  private readonly focoMapa = inject(FocoMapaService);
+  /** Checada que llegó desde Checadas por revisar para verla en el mapa. */
+  protected readonly foco = signal<FocoChecada | null>(null);
 
   constructor() {
+    this.tomarFoco();
     this.cargar();
     this.refresco = setInterval(() => { if (this.vista() === 'mapa') void this.cargar(); }, 60_000);
   }
-  ionViewWillEnter() { this.cargar(); }
+  ionViewWillEnter() {
+    this.tomarFoco();
+    this.cargar();
+  }
+
+  private tomarFoco(): void {
+    const foco = this.focoMapa.tomar();
+    if (!foco) return;
+    this.foco.set(foco);
+    this.vista.set('mapa');
+  }
   ngOnDestroy() { clearInterval(this.refresco); }
 
   protected actualizar() { return this.cargar(); }
@@ -54,12 +72,10 @@ export class LugaresPage implements OnDestroy {
     const { role, data } = await m.onDidDismiss<{ nombre: string; nuevo: boolean }>();
     if (role !== 'ok' || !data) return;
     this.error.set('');
-    this.aviso.set(`Lugar “${data.nombre}” ${data.nuevo ? 'creado' : 'actualizado'}.`);
+    this.aviso.set(`Sede “${data.nombre}” ${data.nuevo ? 'creada' : 'actualizada'}.`);
     await this.cargar();
   }
 
-  /** Los kioscos van en un lugar físico: no en un home office ni en trabajo itinerante. */
-  protected admiteKioscos(l: LugarPermitido): boolean { return l.tipo !== 'HomeOffice' && l.tipo !== 'Itinerante'; }
 
   protected async abrirKiosco(lugar: LugarPermitido | null, existente: KioscoConfig | null): Promise<void> {
     const m = await this.modales.create({ component: KioscoSheet, componentProps: { lugar, existente }, cssClass: 'ck-modal-form' });
@@ -69,24 +85,24 @@ export class LugaresPage implements OnDestroy {
   }
 
   protected async eliminarLugar(l: LugarPermitido) {
-    const otros = this.lugares().filter((x) => x.id !== l.id);
+    const otros = this.sedes().filter((x) => x.id !== l.id);
     const hay = l.empleadosAsignados > 0;
-    if (hay && !otros.length) { this.error.set('Crea otro lugar antes de eliminar este: tiene colaboradores asignados.'); return; }
+    if (hay && !otros.length) { this.error.set('Crea otra sede antes de eliminar esta: tiene colaboradores asignados.'); return; }
     const r = await this.confirmar.pedir({
       peligro: true,
       icono: hay ? 'right-left' : 'trash',
-      titulo: hay ? `“${l.nombre}” tiene ${l.empleadosAsignados} colaborador${l.empleadosAsignados === 1 ? '' : 'es'}` : '¿Deseas eliminar\neste lugar?',
+      titulo: hay ? `“${l.nombre}” tiene ${l.empleadosAsignados} colaborador${l.empleadosAsignados === 1 ? '' : 'es'}` : '¿Deseas eliminar\nesta sede?',
       descripcion: hay
-        ? 'Elige el lugar al que pasarán. Se les avisará del cambio. Las checadas ya registradas conservan este lugar.'
+        ? 'Elige la sede a la que pasarán. Se les avisará del cambio. Las checadas ya registradas conservan esta sede.'
         : `Se dará de baja “${l.nombre}”. Las checadas ya registradas lo conservan.`,
       textoAceptar: hay ? 'Pasar y eliminar' : 'Eliminar',
-      eleccion: hay ? { etiqueta: 'Lugar nuevo', opciones: otros.map((x) => ({ valor: x.id, etiqueta: x.nombre })) } : undefined,
+      eleccion: hay ? { etiqueta: 'Sede nueva', opciones: otros.map((x) => ({ valor: x.id, etiqueta: x.nombre })) } : undefined,
     });
     if (!r) return;
     this.error.set('');
     try {
       const { movidos } = await this.api.eliminarLugar(l.id, r.valor);
-      this.aviso.set(movidos ? `Lugar “${l.nombre}” eliminado; ${movidos} colaborador${movidos === 1 ? '' : 'es'} pasaron al nuevo lugar.` : `Lugar “${l.nombre}” eliminado.`);
+      this.aviso.set(movidos ? `Sede “${l.nombre}” eliminada; ${movidos} colaborador${movidos === 1 ? '' : 'es'} pasaron a la nueva sede.` : `Sede “${l.nombre}” eliminada.`);
     } catch (e) {
       this.error.set((e as Error).message);
     }
