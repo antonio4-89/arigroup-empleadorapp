@@ -1,4 +1,6 @@
 <ck-page titulo="Colaboradores" [menu]="true">
+  <ion-button *ckPuede="'configurar'" slot="actions" (click)="nuevo()"><ck-icon slot="start" name="user-plus" />Nuevo colaborador</ion-button>
+
   <div class="ck-filters">
     <ion-searchbar placeholder="Buscar colaborador" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
     <ck-select [value]="sede()" aria-label="Sede" (cambio)="sede.set($event); pag.reiniciar()">
@@ -13,7 +15,7 @@
       <ck-opcion valor="" etiqueta="Cualquier estado" />
       @for (e of estados; track e[0]) { <ck-opcion [valor]="e[0]" etiqueta="{{ e[1] }}" /> }
     </ck-select>
-    <ion-button *ckPuede="'configurar'" size="small" (click)="importar()">Importar colaboradores</ion-button>
+    <ion-button *ckPuede="'configurar'" size="small" fill="outline" (click)="importar()"><ck-icon slot="start" name="cloud-arrow-up" />Importar colaboradores</ion-button>
   </div>
   @if (aviso()) { <p class="ck-notice ck-notice--ok" role="status">{{ aviso() }}</p> }
 

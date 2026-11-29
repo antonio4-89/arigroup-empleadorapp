@@ -104,7 +104,7 @@
 }
 
 // Detalle del día elegido, bajo el calendario.
-.ck-cal-detalle { padding: var(--ck-space-3) var(--ck-space-4); border: 1px solid var(--ck-color-border); border-radius: var(--ck-radius-lg); background: var(--ck-color-surface); strong { display: block; } small { color: var(--ck-color-text-muted); } }
+.ck-cal-detalle { padding: var(--ck-space-3) var(--ck-space-4); border: 1px solid var(--ck-color-border); border-radius: var(--ck-radius-lg); background: var(--ck-color-surface); strong, small { display: block; } small { color: var(--ck-color-text-muted); } small + small { margin-top: var(--ck-space-1); } }
 
 // Tarjetas de turno (reemplazan la tabla de ocho columnas).
 .ck-turnos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--ck-space-3); }

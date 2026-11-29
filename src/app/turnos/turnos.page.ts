@@ -28,9 +28,14 @@ export class TurnosPage {
   protected readonly error = signal('');
   protected readonly aviso = signal('');
   protected readonly busqueda = signal('');
+  protected readonly filtroTurno = signal('');
+  protected readonly filtroArea = signal('');
+  protected readonly areas = computed(() => [...new Set(this.empleados().map((e) => e.departamento))].sort((a, b) => a.localeCompare(b, 'es')));
   protected readonly filtrados = computed(() => {
     const q = this.busqueda().trim().toLowerCase();
-    return this.empleados().filter((e) => !q || `${e.nombre} ${e.numero} ${e.departamento}`.toLowerCase().includes(q));
+    return this.empleados().filter((e) =>
+      (!this.filtroTurno() || e.turnoId === this.filtroTurno()) && (!this.filtroArea() || e.departamento === this.filtroArea())
+      && (!q || `${e.nombre} ${e.numero} ${e.departamento}`.toLowerCase().includes(q)));
   });
   protected readonly pag = crearPaginacion(() => this.filtrados(), 20);
   protected buscar(v: string) { this.busqueda.set(v); this.pag.reiniciar(); }
@@ -85,11 +90,13 @@ export class TurnosPage {
     const r = await this.confirmar.pedir({
       peligro: true,
       titulo: '¿Deseas quitar\neste festivo?',
-      descripcion: `Se quitará “${f.nombre}” del calendario.`,
+      descripcion: f.cadaAnio
+        ? `Se quitará “${f.nombre}” de este año en adelante. Los días que ya pasaron se conservan.`
+        : `Se quitará “${f.nombre}” del calendario.`,
       textoAceptar: 'Quitar',
     });
     if (!r) return;
-    const ok = await this.ejecutar(async () => { await this.api.eliminarFestivo(f.fecha); });
+    const ok = await this.ejecutar(async () => { await this.api.eliminarFestivo(f.registro ?? f.fecha); });
     if (ok) { this.aviso.set(`Festivo “${f.nombre}” quitado.`); this.dia.set(null); }
   }
 

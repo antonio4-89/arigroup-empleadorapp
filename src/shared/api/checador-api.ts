@@ -3,7 +3,7 @@ import {
   Alcance, CambiosTurno, NuevoTurno, ResultadoEliminarTurno, MotivoRetardo, Proyecto, AcuseEmpleado, AsistenciaHoy, PuntoTendencia, Checada, Consentimiento, Constancia, Contingencia, ControlCumplimiento, Correccion, DerechoArco, EfectoContingencia, Empleado,
   EntornoDetectado, DispositivoDetalle, DatosLugar, ResultadoEliminarLugar, UbicacionColaborador, EventoAuditoria, Festivo, FilaReporte, Incidencia, JornadaAbierta, JornadaDia, LugarPermitido, MiEstado, MiHorario,
   MiLugar, MiSeguridad, MisSaldos, Metodo2fa, Dispositivo, DispositivoActual, NuevoEmpleado, Notificacion, PreferenciasNotif,
-  ResultadoIntegridad, ResumenHoy, Rol, SesionActiva, Solicitud, SolicitudArco, SolicitudLugar, TipoChecada,
+  DecisionRevision, KioscoConfig, ResultadoIncidencia, ResultadoIntegridad, TemaRevision, ResumenHoy, Rol, SesionActiva, Solicitud, SolicitudArco, SolicitudLugar, TipoChecada,
   TipoContingencia, TipoIncidencia, TipoLugar, TipoSolicitud, Turno, Usuario, UsuarioAdmin, DireccionLugar, InfoCodigoPostal, PosicionGps, RelojDispositivo,
 } from '../models/models';
 
@@ -75,6 +75,8 @@ export abstract class ChecadorApi {
   abstract acusarConstancia(mes: string, conforme: boolean, observacion?: string): Promise<Constancia>;
 
   abstract resumenHoy(): Promise<ResumenHoy>;
+  /** RH decide sobre una o varias checadas: valida o no su ubicación, justifica o no su retardo, o pide aclaración. Devuelve las checadas con su decisión. */
+  abstract revisarChecadas(ids: string[], tema: TemaRevision, decision: DecisionRevision, comentario?: string): Promise<Checada[]>;
   abstract checadasRecientes(soloPorRevisar?: boolean): Promise<Checada[]>;
   abstract empleados(): Promise<Empleado[]>;
   abstract solicitudes(): Promise<Solicitud[]>;
@@ -84,6 +86,13 @@ export abstract class ChecadorApi {
   abstract modificarLugar(id: string, datos: DatosLugar): Promise<LugarPermitido>;
   /** Da de baja el lugar. Si tiene colaboradores asignados hay que indicar a qué lugar pasarlos. */
   abstract eliminarLugar(id: string, destinoId?: string): Promise<ResultadoEliminarLugar>;
+  /** Kioscos de los lugares activos, con la clave para instalar cada pantalla. */
+  abstract kioscosConfig(): Promise<KioscoConfig[]>;
+  abstract crearKiosco(lugarId: string, nombre: string): Promise<KioscoConfig>;
+  abstract modificarKiosco(id: string, nombre: string, enLinea: boolean): Promise<KioscoConfig>;
+  /** Clave nueva: la pantalla activada con la anterior deja de funcionar. */
+  abstract nuevaClaveKiosco(id: string): Promise<KioscoConfig>;
+  abstract eliminarKiosco(id: string): Promise<void>;
   /** Última ubicación de hoy de cada colaborador y si está en su lugar de trabajo. */
   abstract ubicacionesColaboradores(): Promise<UbicacionColaborador[]>;
   abstract solicitudesLugar(): Promise<SolicitudLugar[]>;
@@ -91,11 +100,22 @@ export abstract class ChecadorApi {
   abstract dispositivos(): Promise<Dispositivo[]>;
   /** Equipos de un colaborador con su uso (checadas totales, de los últimos 30 días y las más recientes). */
   abstract dispositivosDe(empleadoId: string): Promise<DispositivoDetalle[]>;
+  /** Lugares donde puede checar una persona y sus solicitudes de lugar en revisión o rechazadas. */
+  abstract lugaresDe(empleadoId: string): Promise<MiLugar[]>;
   /** Jornadas de un colaborador día por día, de la más antigua a la más reciente. Sin fechas, los últimos 30 días. */
   abstract historialDe(empleadoId: string, desde?: string, hasta?: string): Promise<JornadaDia[]>;
   abstract resolverDispositivo(id: string, aprobar: boolean, comentario?: string): Promise<Dispositivo>;
   abstract incidencias(): Promise<Incidencia[]>;
   abstract atenderIncidencia(id: string, respuesta: string, cerrar?: boolean): Promise<Incidencia>;
+  /** Quien lo toma queda como responsable (si lo tenía otra persona, se le reasigna). */
+  abstract tomarIncidencia(id: string): Promise<Incidencia>;
+  /** Mensaje a la persona (le llega un aviso) o nota interna que ella no ve. */
+  abstract mensajeIncidencia(id: string, texto: string, interna: boolean): Promise<Incidencia>;
+  /** Justifica los retardos del día del reporte. */
+  abstract justificarRetardoIncidencia(id: string): Promise<Incidencia>;
+  /** Vincula los equipos pendientes de la persona (falla de dispositivo). */
+  abstract vincularEquipoIncidencia(id: string): Promise<Incidencia>;
+  abstract cerrarIncidencia(id: string, resultado: ResultadoIncidencia, nota: string): Promise<Incidencia>;
   abstract contingencias(): Promise<Contingencia[]>;
   abstract declararContingencia(c: NuevaContingencia): Promise<Contingencia>;
   abstract cerrarContingencia(id: string): Promise<Contingencia>;
@@ -134,4 +154,6 @@ export abstract class ChecadorApi {
   abstract acuses(): Promise<AcuseEmpleado[]>;
   abstract cumplimiento(): Promise<ControlCumplimiento[]>;
   abstract importarEmpleados(filas: NuevoEmpleado[]): Promise<number>;
+  /** Da de alta a una persona con su cuenta de la app (invitada), con las mismas reglas que la importación. */
+  abstract altaEmpleado(datos: NuevoEmpleado): Promise<Empleado>;
 }

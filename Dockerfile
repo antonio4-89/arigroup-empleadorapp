@@ -13,7 +13,17 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-RUN npm run build
+# URL de la API y de la app del kiosco que quedan dentro de la app. Vacías: las de src/environments/environment.prod.ts.
+#   docker build --build-arg API_URL=http://localhost:5081 --build-arg KIOSCO_URL=http://localhost:4202 -t checador-empleador .
+ARG API_URL=
+ARG KIOSCO_URL=
+RUN if [ -n "$API_URL" ]; then \
+      sed -i -E "s|apiUrl: '[^']*'|apiUrl: '$API_URL'|" src/environments/environment.prod.ts && \
+      grep -q "apiUrl: '$API_URL'" src/environments/environment.prod.ts; \
+    fi && if [ -n "$KIOSCO_URL" ]; then \
+      sed -i -E "s|kioscoUrl: '[^']*'|kioscoUrl: '$KIOSCO_URL'|" src/environments/environment.prod.ts && \
+      grep -q "kioscoUrl: '$KIOSCO_URL'" src/environments/environment.prod.ts; \
+    fi && npm run build
 
 # ── 2. Servidor ────────────────────────────────────────────────
 FROM nginx:1.27-alpine

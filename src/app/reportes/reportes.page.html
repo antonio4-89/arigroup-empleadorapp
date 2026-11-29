@@ -30,7 +30,7 @@
               <tr>
                 <td>{{ f.empleado }}</td><td class="num">{{ f.diasTrabajados }}</td><td class="num">{{ f.horasOrdinarias }}</td>
                 <td class="num">{{ f.extraDobles + f.extraTriples }}</td><td class="num" [class.ck-text-warning]="f.extraSinAutorizar > 0">{{ f.extraSinAutorizar }}</td>
-                <td class="num">{{ f.retardos }}</td><td class="num" [class.ck-text-danger]="f.faltas > 0">{{ f.faltas }}</td>
+                <td class="num">{{ f.retardos }}@if (f.retardosJustificados) { <div class="ck-text-muted ck-text-sm">+{{ f.retardosJustificados }} justif.</div> }</td><td class="num" [class.ck-text-danger]="f.faltas > 0">{{ f.faltas }}</td>
               </tr>
             } @empty {
               <tr><td colspan="7" class="ck-text-muted">Sin resultados.</td></tr>

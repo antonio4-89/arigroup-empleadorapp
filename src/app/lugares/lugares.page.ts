@@ -1,13 +1,15 @@
-import { Component, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AlertController, IonBadge, IonButton, IonLabel, IonSegment, IonSegmentButton, ModalController } from '@ionic/angular';
-import { ConfirmarService, CLR_APROBACION, Checada, ChecadorApi, CkPageComponent, ETQ_APROBACION, ETQ_LUGAR, LugarPermitido, SolicitudLugar, PuedeDirective, UbicacionColaborador, UbicacionLugar } from '@checador/shared';
+import { ConfirmarService, CLR_APROBACION, Checada, ChecadorApi, CkIconComponent, CkPageComponent, ETQ_APROBACION, ETQ_LUGAR, KioscoConfig, LugarPermitido, PermisosService, SolicitudLugar, PuedeDirective, UbicacionColaborador, UbicacionLugar } from '@checador/shared';
 import { MotivoService } from '../comun/motivo.service';
+import { KioscoSheet } from './kiosco.sheet';
 import { LugarSheet } from './lugar.sheet';
 import { MapaLugaresComponent } from './mapa-lugares.component';
 
 @Component({
   selector: 'app-lugares',
-  imports: [CkPageComponent, IonBadge, IonButton, IonLabel, IonSegment, IonSegmentButton, PuedeDirective, MapaLugaresComponent],
+  imports: [RouterLink, CkIconComponent, CkPageComponent, IonBadge, IonButton, IonLabel, IonSegment, IonSegmentButton, PuedeDirective, MapaLugaresComponent],
   templateUrl: './lugares.page.html',
 })
 export class LugaresPage implements OnDestroy {
@@ -16,10 +18,18 @@ export class LugaresPage implements OnDestroy {
   private readonly motivo = inject(MotivoService);
   private readonly alertas = inject(AlertController);
   private readonly modales = inject(ModalController);
+  protected readonly permisos = inject(PermisosService);
   protected readonly aviso = signal('');
   protected readonly error = signal('');
   protected readonly lugares = signal<LugarPermitido[]>([]);
   protected readonly solicitudes = signal<SolicitudLugar[]>([]);
+  protected readonly kioscos = signal<KioscoConfig[]>([]);
+  /** Kioscos agrupados por lugar. */
+  protected readonly kioscosPorLugar = computed(() => {
+    const m = new Map<string, KioscoConfig[]>();
+    for (const k of this.kioscos()) m.set(k.lugarId, [...(m.get(k.lugarId) ?? []), k]);
+    return m;
+  });
   protected readonly checadas = signal<Checada[]>([]);
   protected readonly ubicaciones = signal<UbicacionColaborador[]>([]);
   protected readonly actualizado = signal('');
@@ -48,6 +58,16 @@ export class LugaresPage implements OnDestroy {
     await this.cargar();
   }
 
+  /** Los kioscos van en un lugar físico: no en un home office ni en trabajo itinerante. */
+  protected admiteKioscos(l: LugarPermitido): boolean { return l.tipo !== 'HomeOffice' && l.tipo !== 'Itinerante'; }
+
+  protected async abrirKiosco(lugar: LugarPermitido | null, existente: KioscoConfig | null): Promise<void> {
+    const m = await this.modales.create({ component: KioscoSheet, componentProps: { lugar, existente }, cssClass: 'ck-modal-form' });
+    await m.present();
+    const { role } = await m.onDidDismiss();
+    if (role === 'cambio') await this.cargar();
+  }
+
   protected async eliminarLugar(l: LugarPermitido) {
     const otros = this.lugares().filter((x) => x.id !== l.id);
     const hay = l.empleadosAsignados > 0;
@@ -74,9 +94,13 @@ export class LugaresPage implements OnDestroy {
   }
 
   private async cargar() {
-    const [l, s, u, c] = await Promise.all([this.api.lugares(), this.api.solicitudesLugar(), this.api.ubicacionesColaboradores(), this.api.checadasRecientes()]);
+    // Las claves de los kioscos solo las ve quien configura.
+    const [l, s, u, c, k] = await Promise.all([this.api.lugares(), this.api.solicitudesLugar(), this.api.ubicacionesColaboradores(), this.api.checadasRecientes(),
+      this.permisos.puede('configurar') ? this.api.kioscosConfig() : Promise.resolve([])]);
     this.lugares.set(l);
-    this.solicitudes.set(s);
+    this.kioscos.set(k);
+    // Aquí solo lo que espera respuesta; lo aprobado y lo rechazado se ve en el detalle de cada colaborador.
+    this.solicitudes.set(s.filter((x) => x.estado === 'Pendiente'));
     this.ubicaciones.set(u);
     this.checadas.set(c);
     this.actualizado.set(new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));

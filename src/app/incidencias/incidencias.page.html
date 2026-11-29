@@ -1,34 +1,52 @@
 <ck-page titulo="Incidencias" [menu]="true">
   <div class="ck-filters">
-    <div class="ck-chips" role="group" aria-label="Filtro">
-      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'abiertas'" (click)="cambiar('abiertas')">Abiertas ({{ abiertas() }})</button>
-      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'todas'" (click)="cambiar('todas')">Todas</button>
+    <div class="ck-chips" role="group" aria-label="Casos">
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'atender'" (click)="cambiar('atender')">Por atender ({{ cuentas().atender }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'atencion'" (click)="cambiar('atencion')">En atención ({{ cuentas().atencion }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'mios'" (click)="cambiar('mios')">Mis casos ({{ cuentas().mios }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'cerrados'" (click)="cambiar('cerrados')">Cerrados</button>
     </div>
-    <ion-searchbar placeholder="Buscar colaborador" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
+    <ion-searchbar placeholder="Buscar colaborador o responsable" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
   </div>
+  @if (aviso()) { <p class="ck-notice ck-notice--ok" role="status">{{ aviso() }}</p> }
+  @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
 
   <ul class="ck-list">
     @for (i of pag.visibles(); track i.id) {
-      <li class="ck-incident" [class.ck-emergency]="urgente(i)">
+      <li class="ck-incident ck-caso-fila" [class.ck-emergency]="urgente(i)">
         <ck-icon [name]="ico[i.tipo]" />
         <div class="ck-incident__body">
           <div class="ck-row ck-row--between">
             <strong>{{ i.empleado }} · {{ etq[i.tipo] }}</strong>
             <span class="ck-row">
               @if (urgente(i)) { <ion-badge color="danger">Urgente</ion-badge> }
-              <ion-badge [color]="clrEstado[i.estado]">{{ etqEstado[i.estado] }}</ion-badge>
+              @if (esperaRh(i)) { <ion-badge color="warning">Respondió</ion-badge> }
+              @if (i.resultado) { <span [class]="'ck-pill ck-pill--' + clrResultado[i.resultado]">{{ etqResultado[i.resultado] }}</span> }
+              @else { <ion-badge [color]="clrEstado[i.estado]">{{ etqEstado[i.estado] }}</ion-badge> }
             </span>
           </div>
           <span class="ck-clamp">{{ i.descripcion }}</span>
-          <span class="ck-text-sm ck-text-muted">{{ i.creada | ckFecha }} {{ i.creada | ckHora }} · {{ i.lugar }}</span>
-          @if (i.respuesta) { <span class="ck-text-sm">RH: {{ i.respuesta }}</span> }
+          <span class="ck-text-sm ck-text-muted">
+            {{ i.creada | ckFecha }} {{ i.creada | ckHora }} · {{ i.lugar }} ·
+            @if (i.responsable) { Lo atiende <strong>{{ i.responsableId === yo() ? 'tú' : i.responsable }}</strong> } @else { <strong class="ck-text-warning">Sin responsable</strong> }
+          </span>
+          @if (ultimo(i); as u) {
+            <span class="ck-text-sm ck-caso-fila__ultimo">
+              @if (u.interna) { <em>Nota interna · </em> }<strong>{{ u.autor }}:</strong> {{ u.texto }}
+            </span>
+          }
         </div>
-        @if (i.estado !== 'Atendida') {
-          <ion-button *ckPuede="'resolver'" size="small" (click)="responder(i)">Responder</ion-button>
-        }
+        <div class="ck-caso-fila__acciones">
+          @if (!i.responsable && i.estado !== 'Atendida') {
+            <ion-button *ckPuede="'resolver'" size="small" fill="outline" (click)="tomar(i)">Tomar caso</ion-button>
+          }
+          <ion-button size="small" (click)="abrir(i)">Abrir</ion-button>
+        </div>
       </li>
     } @empty {
-      <li class="ck-text-muted ck-text-center">Sin incidencias.</li>
+      <li class="ck-text-muted ck-text-center">
+        {{ filtro() === 'mios' ? 'No tienes casos abiertos.' : filtro() === 'cerrados' ? 'Todavía no hay casos cerrados.' : 'Sin casos en este estado.' }}
+      </li>
     }
   </ul>
   <ck-paginador [p]="pag" />

@@ -68,19 +68,24 @@
       <section class="ck-stack" aria-labelledby="h-festivos">
         <div class="ck-section-head">
           <h2 id="h-festivos">Calendario de festivos</h2>
-          <ion-button *ckPuede="'configurar'" size="small" (click)="abrirFestivo(null)">Agregar festivo</ion-button>
+          <ion-button *ckPuede="'configurar'" size="small" (click)="abrirFestivo(null)">Agregar festivo de la empresa</ion-button>
         </div>
         <div class="ck-agenda">
           <div class="ck-agenda__col">
-            <ck-calendario [marcas]="marcas()" leyenda="festivo obligatorio" leyendaPlural="festivos obligatorios" [(mes)]="mes" [(seleccion)]="dia" />
+            <ck-calendario [marcas]="marcas()" leyenda="festivo" leyendaPlural="festivos" [(mes)]="mes" [(seleccion)]="dia" />
             <div class="ck-cal-detalle" role="status">
               @if (festivoDelDia(); as f) {
                 <strong>{{ f.nombre }}</strong>
                 <small>{{ f.fecha | ckFecha: 'larga' }} · {{ f.nota }}</small>
-                <div class="ck-turno__acciones" *ckPuede="'configurar'">
-                  <ion-button size="small" fill="outline" (click)="abrirFestivo(f)">Editar</ion-button>
-                  <ion-button size="small" fill="outline" color="danger" (click)="quitarFestivo(f)">Quitar</ion-button>
-                </div>
+                @if (f.oficial) {
+                  <small class="ck-text-muted">Descanso obligatorio por ley: no se puede cambiar ni quitar.</small>
+                } @else {
+                  <small class="ck-text-muted">Festivo de la empresa{{ f.cadaAnio ? ' · se repite cada año' : '' }}</small>
+                  <div class="ck-turno__acciones" *ckPuede="'configurar'">
+                    <ion-button size="small" fill="outline" (click)="abrirFestivo(f)">Editar</ion-button>
+                    <ion-button size="small" fill="outline" color="danger" (click)="quitarFestivo(f)">Quitar</ion-button>
+                  </div>
+                }
               } @else if (dia()) {
                 <strong>Día sin festivo</strong>
                 <small>{{ dia() | ckFecha: 'larga' }}</small>
@@ -94,10 +99,10 @@
             @for (f of festivos(); track f.fecha) {
               <li><button type="button" class="ck-festivos__item" [class.is-sel]="f.fecha === dia()" (click)="verFestivo(f)">
                 <span class="ck-festivos__fecha"><strong>{{ f.fecha.slice(8) }}</strong><small>{{ mesCorto(f) }}</small></span>
-                <span class="ck-festivos__texto"><strong>{{ f.nombre }}</strong><small>{{ f.nota }}</small></span>
+                <span class="ck-festivos__texto"><strong>{{ f.nombre }}</strong><small>{{ f.oficial ? 'Por ley' : 'Empresa' + (f.cadaAnio ? ' · cada año' : '') }}@if (f.nota) { · {{ f.nota }} }</small></span>
               </button></li>
             } @empty {
-              <li class="ck-text-muted">No quedan festivos este año.</li>
+              <li class="ck-text-muted">No hay festivos próximos.</li>
             }
           </ul>
         </div>
@@ -136,7 +141,17 @@
     }
 
     @case ('asignacion') {
-      <ion-searchbar placeholder="Buscar colaborador" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
+      <div class="ck-filters">
+        <ion-searchbar placeholder="Buscar colaborador" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
+        <ck-select [value]="filtroTurno()" aria-label="Filtrar por turno" (cambio)="filtroTurno.set($event); pag.reiniciar()">
+          <ck-opcion valor="" etiqueta="Todos los turnos" />
+          @for (t of turnos(); track t.id) { <ck-opcion [valor]="t.id" etiqueta="{{ t.nombre }}" /> }
+        </ck-select>
+        <ck-select [value]="filtroArea()" aria-label="Filtrar por área" (cambio)="filtroArea.set($event); pag.reiniciar()">
+          <ck-opcion valor="" etiqueta="Todas las áreas" />
+          @for (a of areas(); track a) { <ck-opcion [valor]="a" [etiqueta]="a" /> }
+        </ck-select>
+      </div>
       <div class="ck-table-wrap">
         <table class="ck-table">
           <thead><tr><th>Colaborador</th><th>Área</th><th>Horario actual</th><th>Comida</th><th>Turno</th></tr></thead>
@@ -153,6 +168,8 @@
                   </ck-select>
                 </td>
               </tr>
+            } @empty {
+              <tr><td colspan="5" class="ck-text-muted">Sin colaboradores con esos filtros.</td></tr>
             }
           </tbody>
         </table>

@@ -63,6 +63,25 @@ export interface Checada {
   recibidaEl?: string;
   /** Solo si el reloj del teléfono no coincidía con el oficial: la hora que mostraba el teléfono. */
   horaDispositivo?: string;
+  /** Decisión vigente de RH de cada tema (ubicación y retardo). La checada en sí no cambia. */
+  revisiones?: RevisionChecada[];
+}
+
+/** Sobre qué decide RH: si vale el lugar de la checada o si su retardo se justifica. */
+export type TemaRevision = 'Ubicacion' | 'Retardo';
+/** Validada/NoValida son de ubicación; Justificado/Injustificado, de retardo; Aclaracion deja el caso abierto hasta que RH decida. */
+export type DecisionRevision = 'Validada' | 'NoValida' | 'Justificado' | 'Injustificado' | 'Aclaracion';
+
+export interface RevisionChecada {
+  id: string;
+  tema: TemaRevision;
+  decision: DecisionRevision;
+  comentario: string;
+  usuario: string;
+  fecha: string;
+  /** Lo que respondió el colaborador a una aclaración. */
+  respuesta?: string;
+  respondidaEl?: string;
 }
 
 /** Motivos de retardo. Los de casa no incluyen transporte: en home office no hay traslado. */
@@ -233,6 +252,8 @@ export interface FilaReporte {
   alertas: number;
   diasConExtra: number;
   extraSinAutorizar: number;
+  /** Retardos que RH justificó: no cuentan en «retardos». */
+  retardosJustificados?: number;
 }
 
 export interface MiEstado {
@@ -360,7 +381,29 @@ export interface Incidencia {
   lugar: string;
   creada: string;
   estado: EstadoIncidencia;
+  /** El último mensaje de RH a la persona; el hilo completo está en mensajes. */
   respuesta?: string;
+  /** Quién de RH atiende el caso. */
+  responsableId?: string;
+  responsable?: string;
+  tomadaEl?: string;
+  resultado?: ResultadoIncidencia;
+  cerradaEl?: string;
+  /** Hilo del caso. En el portal incluye las notas internas de RH. */
+  mensajes?: MensajeIncidencia[];
+}
+
+/** Cómo se cerró un caso: se justificó, no procedió o se canalizó a otra área. */
+export type ResultadoIncidencia = 'Justificado' | 'NoProcede' | 'Canalizado';
+
+export interface MensajeIncidencia {
+  id: string;
+  autor: string;
+  deRh: boolean;
+  /** Nota de RH que el colaborador no ve. */
+  interna: boolean;
+  texto: string;
+  fecha: string;
 }
 
 export type EstadoDispositivo = 'Aprobado' | 'Pendiente' | 'Revocado';
@@ -419,7 +462,7 @@ export interface ResultadoIntegridad {
 }
 
 export type AccionAuditoria =
-  | 'Aprobacion' | 'Rechazo' | 'Declaracion' | 'Cierre' | 'Correccion' | 'Configuracion' | 'Exportacion' | 'Rol' | 'Usuario' | 'Privacidad' | 'Acceso';
+  | 'Aprobacion' | 'Rechazo' | 'Declaracion' | 'Cierre' | 'Correccion' | 'Configuracion' | 'Exportacion' | 'Rol' | 'Usuario' | 'Privacidad' | 'Acceso' | 'Revision' | 'Incidencia';
 
 export interface EventoAuditoria {
   id: string;
@@ -538,6 +581,12 @@ export interface Festivo {
   fecha: string;
   nombre: string;
   nota: string;
+  /** Descanso obligatorio por ley (art. 74 LFT): lo calcula el sistema y no se puede cambiar ni quitar. */
+  oficial?: boolean;
+  /** Festivo de la empresa que se repite cada año en el mismo día y mes. */
+  cadaAnio?: boolean;
+  /** En los de la empresa, la fecha con que se guardó: es la que se usa para cambiarlo o quitarlo. */
+  registro?: string;
 }
 
 export interface MiHorario {
@@ -675,6 +724,17 @@ export interface Kiosco {
   ultimaSync: string;
   checadasHoy: number;
   version: string;
+}
+
+/** Un kiosco para quien configura: incluye la clave (en grupos de 4) con la que se activa su pantalla. */
+export interface KioscoConfig {
+  id: string;
+  lugarId: string;
+  lugar: string;
+  /** El área o acceso dentro del lugar: Recepción, Almacén… */
+  nombre: string;
+  clave: string;
+  enLinea: boolean;
 }
 
 export interface NuevoEmpleado {

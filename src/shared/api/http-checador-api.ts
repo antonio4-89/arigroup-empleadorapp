@@ -2,7 +2,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   AcuseEmpleado, DispositivoDetalle, DatosLugar, ResultadoEliminarLugar, UbicacionColaborador, AsistenciaHoy, ControlCumplimiento, Contingencia, Empleado, EventoAuditoria, Festivo, FilaReporte, JornadaAbierta, LugarPermitido, PuntoTendencia,
-  ResultadoIntegridad, ResumenHoy, SolicitudLugar, Turno, UsuarioAdmin, DerechoArco, NuevoEmpleado,
+  DecisionRevision, KioscoConfig, ResultadoIncidencia, ResultadoIntegridad, TemaRevision, ResumenHoy, SolicitudLugar, Turno, UsuarioAdmin, DerechoArco, NuevoEmpleado,
   Checada, Consentimiento, Constancia, Correccion, Dispositivo, DispositivoActual, EntornoDetectado, Incidencia, InfoCodigoPostal, JornadaDia,
   Metodo2fa, MiEstado, MiHorario, MiLugar, MiSeguridad, MisSaldos, Notificacion, PosicionGps, PreferenciasNotif, RelojDispositivo, SesionActiva,
   Solicitud, SolicitudArco, TipoChecada, Usuario, CambiosTurno, NuevoTurno, ResultadoEliminarTurno,
@@ -126,6 +126,9 @@ export class HttpChecadorApi extends ChecadorApi {
 
   resumenHoy() { return this.llamar<ResumenHoy>('GET', '/api/rh/resumen-hoy'); }
   checadasRecientes(soloPorRevisar = false) { return this.llamar<Checada[]>('GET', `/api/rh/checadas?soloPorRevisar=${soloPorRevisar}`); }
+  revisarChecadas(ids: string[], tema: TemaRevision, decision: DecisionRevision, comentario?: string): Promise<Checada[]> {
+    return this.llamar<Checada[]>('POST', '/api/rh/checadas/revision', { checadas: ids, tema, decision, comentario });
+  }
   empleados() { return this.llamar<Empleado[]>('GET', '/api/rh/empleados'); }
 
   solicitudes() { return this.llamar<Solicitud[]>('GET', '/api/rh/solicitudes'); }
@@ -136,6 +139,7 @@ export class HttpChecadorApi extends ChecadorApi {
 
   lugares() { return this.llamar<LugarPermitido[]>('GET', '/api/rh/lugares'); }
   dispositivosDe(empleadoId: string) { return this.llamar<DispositivoDetalle[]>('GET', `/api/rh/empleados/${encodeURIComponent(empleadoId)}/dispositivos`); }
+  lugaresDe(empleadoId: string): Promise<MiLugar[]> { return this.llamar<MiLugar[]>('GET', `/api/rh/empleados/${encodeURIComponent(empleadoId)}/lugares`); }
   historialDe(empleadoId: string, desde?: string, hasta?: string) {
     const q = [desde ? `desde=${desde}` : '', hasta ? `hasta=${hasta}` : ''].filter(Boolean).join('&');
     return this.llamar<JornadaDia[]>('GET', `/api/rh/empleados/${encodeURIComponent(empleadoId)}/historial${q ? `?${q}` : ''}`);
@@ -146,6 +150,13 @@ export class HttpChecadorApi extends ChecadorApi {
     const q = destinoId ? `?destinoId=${encodeURIComponent(destinoId)}` : '';
     return this.llamar<ResultadoEliminarLugar>('DELETE', `/api/rh/lugares/${encodeURIComponent(id)}${q}`);
   }
+  kioscosConfig(): Promise<KioscoConfig[]> { return this.llamar<KioscoConfig[]>('GET', '/api/rh/kioscos/configuracion'); }
+  crearKiosco(lugarId: string, nombre: string): Promise<KioscoConfig> { return this.llamar<KioscoConfig>('POST', '/api/rh/kioscos', { lugarId, nombre }); }
+  modificarKiosco(id: string, nombre: string, enLinea: boolean): Promise<KioscoConfig> {
+    return this.llamar<KioscoConfig>('PUT', `/api/rh/kioscos/${encodeURIComponent(id)}`, { nombre, enLinea });
+  }
+  nuevaClaveKiosco(id: string): Promise<KioscoConfig> { return this.llamar<KioscoConfig>('POST', `/api/rh/kioscos/${encodeURIComponent(id)}/clave`); }
+  eliminarKiosco(id: string): Promise<void> { return this.llamar<void>('DELETE', `/api/rh/kioscos/${encodeURIComponent(id)}`); }
   ubicacionesColaboradores() { return this.llamar<UbicacionColaborador[]>('GET', '/api/rh/lugares/ubicaciones'); }
   solicitudesLugar() { return this.llamar<SolicitudLugar[]>('GET', '/api/rh/lugares/solicitudes'); }
   resolverSolicitudLugar(id: string, aprobar: boolean, comentario?: string, ubicacion?: UbicacionLugar) {
@@ -157,6 +168,11 @@ export class HttpChecadorApi extends ChecadorApi {
 
   incidencias() { return this.llamar<Incidencia[]>('GET', '/api/rh/incidencias'); }
   atenderIncidencia(id: string, respuesta: string, cerrar = false) { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/atender`, { respuesta, cerrar }); }
+  tomarIncidencia(id: string): Promise<Incidencia> { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/tomar`); }
+  mensajeIncidencia(id: string, texto: string, interna: boolean): Promise<Incidencia> { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/mensajes`, { texto, interna }); }
+  justificarRetardoIncidencia(id: string): Promise<Incidencia> { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/justificar-retardo`); }
+  vincularEquipoIncidencia(id: string): Promise<Incidencia> { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/vincular-equipo`); }
+  cerrarIncidencia(id: string, resultado: ResultadoIncidencia, nota: string): Promise<Incidencia> { return this.llamar<Incidencia>('POST', `/api/rh/incidencias/${encodeURIComponent(id)}/cerrar`, { resultado, nota }); }
 
   contingencias() { return this.llamar<Contingencia[]>('GET', '/api/rh/contingencias'); }
   declararContingencia(c: NuevaContingencia) { return this.llamar<Contingencia>('POST', '/api/rh/contingencias', c); }
@@ -203,6 +219,7 @@ export class HttpChecadorApi extends ChecadorApi {
   }
   asignarTurno(empleadoId: string, turnoId: string) { return this.llamar<Empleado>('PUT', `/api/rh/empleados/${encodeURIComponent(empleadoId)}/turno`, { turnoId }); }
   importarEmpleados(filas: NuevoEmpleado[]) { return this.llamar<number>('POST', '/api/rh/empleados/importar', filas); }
+  altaEmpleado(datos: NuevoEmpleado): Promise<Empleado> { return this.llamar<Empleado>('POST', '/api/rh/empleados', datos); }
 
   private resolver<T>(coleccion: string, id: string, aprobar: boolean, comentario?: string) {
     return this.llamar<T>('POST', `/api/rh/${coleccion}/${encodeURIComponent(id)}/resolver`, { aprobar, comentario });

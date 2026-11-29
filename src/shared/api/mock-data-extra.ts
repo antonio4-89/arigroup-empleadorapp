@@ -19,17 +19,18 @@ export const TURNOS: Turno[] = [
 ];
 
 export const FESTIVOS: Festivo[] = [
-  { fecha: '2026-01-01', nombre: 'Año Nuevo', nota: 'Descanso obligatorio' },
-  { fecha: '2026-02-02', nombre: 'Día de la Constitución', nota: 'Primer lunes de febrero' },
-  { fecha: '2026-03-16', nombre: 'Natalicio de Benito Juárez', nota: 'Tercer lunes de marzo' },
-  { fecha: '2026-05-01', nombre: 'Día del Trabajo', nota: 'Descanso obligatorio' },
-  { fecha: '2026-09-16', nombre: 'Día de la Independencia', nota: 'Descanso obligatorio' },
-  { fecha: '2026-11-16', nombre: 'Día de la Revolución', nota: 'Tercer lunes de noviembre' },
-  { fecha: '2026-12-25', nombre: 'Navidad', nota: 'Descanso obligatorio' },
-  { fecha: '2027-01-01', nombre: 'Año Nuevo', nota: 'Descanso obligatorio' },
-  { fecha: '2027-02-01', nombre: 'Día de la Constitución', nota: 'Primer lunes de febrero' },
-  { fecha: '2027-03-15', nombre: 'Natalicio de Benito Juárez', nota: 'Tercer lunes de marzo' },
-  { fecha: '2027-05-01', nombre: 'Día del Trabajo', nota: 'Descanso obligatorio' },
+  { fecha: '2026-01-01', nombre: 'Año Nuevo', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2026-02-02', nombre: 'Día de la Constitución', nota: 'Art. 74 LFT · primer lunes de febrero', oficial: true },
+  { fecha: '2026-03-16', nombre: 'Natalicio de Benito Juárez', nota: 'Art. 74 LFT · tercer lunes de marzo', oficial: true },
+  { fecha: '2026-05-01', nombre: 'Día del Trabajo', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2026-09-16', nombre: 'Día de la Independencia', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2026-11-16', nombre: 'Día de la Revolución', nota: 'Art. 74 LFT · tercer lunes de noviembre', oficial: true },
+  { fecha: '2026-12-25', nombre: 'Navidad', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2027-01-01', nombre: 'Año Nuevo', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2027-02-01', nombre: 'Día de la Constitución', nota: 'Art. 74 LFT · primer lunes de febrero', oficial: true },
+  { fecha: '2027-03-15', nombre: 'Natalicio de Benito Juárez', nota: 'Art. 74 LFT · tercer lunes de marzo', oficial: true },
+  { fecha: '2027-05-01', nombre: 'Día del Trabajo', nota: 'Art. 74 LFT', oficial: true },
+  { fecha: '2026-12-12', nombre: 'Día de la Virgen de Guadalupe', nota: 'Descanso que otorga la empresa', cadaAnio: true, registro: '2026-12-12' },
 ];
 
 export const CORRECCIONES_INICIALES: Correccion[] = [

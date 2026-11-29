@@ -7,14 +7,14 @@
   @if (vista() === 'mapa') {
     <app-mapa-lugares [lugares]="lugares()" [ubicaciones]="ubicaciones()" [actualizado]="actualizado()" (actualizar)="actualizar()" />
   } @else {
-  <h2 class="ck-section-title">Solicitudes de colaboradores</h2>
+  <h2 class="ck-section-title">Solicitudes por revisar</h2>
   <div class="ck-table-wrap">
     <table class="ck-table">
       <thead><tr><th>Colaborador</th><th>Lugar</th><th>Días y vigencia</th><th>Motivo</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         @for (s of solicitudes(); track s.id) {
           <tr>
-            <td>{{ s.empleado }}</td>
+            <td><a [routerLink]="['/empleados', s.empleadoId]">{{ s.empleado }}</a></td>
             <td><strong>{{ s.nombre }}</strong><div class="ck-text-muted">{{ etq[s.tipo] }} · {{ s.direccion }}</div></td>
             <td>{{ s.dias }}<div class="ck-text-muted">{{ s.vigencia }}</div></td>
             <td>{{ s.motivo }}@if (s.comentarioResolucion) { <div class="ck-text-muted">RH: {{ s.comentarioResolucion }}</div> }</td>
@@ -26,6 +26,8 @@
               }
             </td>
           </tr>
+        } @empty {
+          <tr><td colspan="6" class="ck-text-muted">No hay solicitudes por revisar. Los lugares aprobados de cada persona están en su detalle, en Colaboradores.</td></tr>
         }
       </tbody>
     </table>
@@ -51,6 +53,28 @@
           <dt>Asignados</dt><dd>{{ l.empleadosAsignados }} colaborador(es)</dd>
           @if (l.redes.length) { <dt>Redes</dt><dd>{{ l.redes.join(' · ') }}</dd> }
         </dl>
+        @if (permisos.puede('configurar') && admiteKioscos(l)) {
+          <section class="ck-kioscos" [attr.aria-label]="'Kioscos de ' + l.nombre">
+            <div class="ck-row ck-row--between">
+              <strong class="ck-text-sm">Kioscos</strong>
+              <button type="button" class="ck-link" (click)="abrirKiosco(l, null)">Agregar kiosco</button>
+            </div>
+            <ul class="ck-kioscos__lista">
+              @for (k of kioscosPorLugar().get(l.id) ?? []; track k.id) {
+                <li>
+                  <button type="button" class="ck-kiosco" [class.is-off]="!k.enLinea" [attr.aria-label]="'Kiosco ' + k.nombre + ': ver clave e instalar'" (click)="abrirKiosco(null, k)">
+                    <ck-icon name="desktop" />
+                    <span class="ck-grow"><strong>{{ k.nombre }}</strong><small>{{ k.clave }}</small></span>
+                    @if (!k.enLinea) { <ion-badge color="medium">Deshabilitado</ion-badge> }
+                    <ck-icon name="chevron-right" />
+                  </button>
+                </li>
+              } @empty {
+                <li class="ck-text-sm ck-text-muted">Sin kioscos. Agrega uno por cada pantalla de checada (recepción, almacén, un acceso…).</li>
+              }
+            </ul>
+          </section>
+        }
         <div class="ck-turno__acciones" *ckPuede="'configurar'">
           <ion-button size="small" fill="outline" [attr.aria-label]="'Editar lugar ' + l.nombre" (click)="abrirLugar(l)">Editar</ion-button>
           <ion-button size="small" fill="outline" color="danger" [attr.aria-label]="'Eliminar lugar ' + l.nombre" (click)="eliminarLugar(l)">Eliminar</ion-button>

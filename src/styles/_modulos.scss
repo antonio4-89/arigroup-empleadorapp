@@ -775,3 +775,57 @@ ion-popover.ck-popover-user { --width: 19rem; --border-radius: var(--ck-radius-l
   ion-menu.ck-sidebar:not(:hover):not(:focus-within) .ck-side__mark { opacity: 1; }
   ion-menu.ck-sidebar:not(:hover):not(:focus-within) .ck-side__group { margin-inline: 0.5rem; }
 }
+
+
+// Kioscos dentro de cada lugar (Lugares) y su hoja de instalación.
+.ck-kioscos { display: flex; flex-direction: column; gap: var(--ck-space-2); padding-top: var(--ck-space-3); border-top: 1px solid var(--ck-color-border); }
+.ck-kioscos__lista { display: flex; flex-direction: column; gap: var(--ck-space-1); margin: 0; padding: 0; list-style: none; }
+.ck-kiosco {
+  display: flex; align-items: center; gap: var(--ck-space-3); width: 100%; padding: var(--ck-space-2) var(--ck-space-3);
+  border: 1px solid var(--ck-color-border); border-radius: var(--ck-radius-md); background: var(--ck-color-surface); color: var(--ck-color-text);
+  font: inherit; text-align: left; cursor: pointer;
+  &:hover, &:focus-visible { border-color: var(--ck-color-primary); }
+  > .ck-icon { flex: none; color: var(--ck-color-primary); }
+  &.is-off { color: var(--ck-color-text-muted); > .ck-icon { color: var(--ck-color-text-muted); } }
+  small { display: block; color: var(--ck-color-text-muted); font-family: var(--ck-font-mono, ui-monospace, monospace); font-size: var(--ck-font-size-xs, 0.75rem); }
+}
+.ck-kiosco-clave {
+  display: flex; flex-direction: column; gap: var(--ck-space-2); padding: var(--ck-space-4);
+  border: 1px solid var(--ck-color-border); border-radius: var(--ck-radius-lg); background: var(--ck-color-bg);
+}
+.ck-kiosco-clave__valor { font-family: var(--ck-font-mono, ui-monospace, monospace); font-size: 1.25rem; font-weight: 600; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.ck-kiosco-clave__url { font-size: var(--ck-font-size-sm); overflow-wrap: anywhere; color: var(--ck-color-primary); }
+.ck-kiosco-clave__pasos { margin: 0; padding-left: 1.25rem; color: var(--ck-color-text-muted); display: grid; gap: var(--ck-space-1); }
+.ck-kiosco-nombre { align-items: flex-start; }
+.ck-kiosco-acciones { flex-wrap: wrap; }
+
+
+// Checadas por revisar: selección en bloque y seguimiento de cada decisión.
+.ck-seleccion {
+  display: flex; align-items: center; gap: var(--ck-space-2); flex-wrap: wrap; padding: var(--ck-space-2) var(--ck-space-3);
+  border: 1px solid var(--ck-color-primary); border-radius: var(--ck-radius-md); background: color-mix(in srgb, var(--ck-color-primary) 6%, var(--ck-color-surface));
+}
+.ck-col-check { width: 2.5rem; text-align: center; input { width: 1.1rem; height: 1.1rem; accent-color: var(--ck-color-primary); cursor: pointer; } }
+.ck-table tr.is-sel td { background: color-mix(in srgb, var(--ck-color-primary) 5%, transparent); }
+.ck-seguimiento { display: flex; flex-direction: column; gap: 2px; min-width: 11rem; & + & { margin-top: var(--ck-space-2); } > .ck-pill { align-self: flex-start; } }
+.ck-seguimiento__respuesta { padding: var(--ck-space-1) var(--ck-space-2); border-left: 3px solid var(--ck-color-warning); background: color-mix(in srgb, var(--ck-color-warning) 8%, transparent); }
+.ck-acciones-revision { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 0; ion-button { white-space: nowrap; } }
+
+// Incidencias como casos: fila de la bandeja y ficha del caso con su hilo.
+.ck-caso-fila__acciones { display: flex; flex-direction: column; gap: var(--ck-space-1); flex: none; }
+.ck-caso-fila__ultimo { padding-left: var(--ck-space-2); border-left: 2px solid var(--ck-color-border); color: var(--ck-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-caso { .ck-sheet__title ck-icon { color: var(--ck-color-primary); } }
+.ck-caso__descripcion { margin: 0; padding: var(--ck-space-3); border-radius: var(--ck-radius-md); background: var(--ck-color-bg); }
+.ck-caso__responsable { display: flex; align-items: center; justify-content: space-between; gap: var(--ck-space-2); flex-wrap: wrap; }
+.ck-caso__hilo { display: flex; flex-direction: column; gap: var(--ck-space-2); max-height: 22rem; overflow-y: auto; padding: var(--ck-space-1); }
+.ck-caso__msg {
+  max-width: 85%; padding: var(--ck-space-2) var(--ck-space-3); border-radius: var(--ck-radius-md); border: 1px solid var(--ck-color-border); background: var(--ck-color-surface);
+  header { display: flex; align-items: baseline; gap: var(--ck-space-2); flex-wrap: wrap; font-size: var(--ck-font-size-sm); small { color: var(--ck-color-text-muted); } }
+  p { margin: var(--ck-space-1) 0 0; white-space: pre-line; }
+  &.is-rh { align-self: flex-end; background: color-mix(in srgb, var(--ck-color-primary) 8%, var(--ck-color-surface)); border-color: color-mix(in srgb, var(--ck-color-primary) 30%, transparent); }
+  &.is-persona { align-self: flex-start; }
+  &.is-interna { align-self: stretch; max-width: none; border-style: dashed; background: color-mix(in srgb, var(--ck-color-warning) 7%, var(--ck-color-surface)); }
+}
+.ck-caso__etiqueta { padding: 0 var(--ck-space-2); border-radius: var(--ck-radius-pill); background: var(--ck-color-warning); color: var(--ck-color-surface); font-size: var(--ck-font-size-xs); font-weight: var(--ck-font-weight-bold); }
+.ck-caso__acciones { flex-wrap: wrap; gap: var(--ck-space-1); }
+.ck-caso__cierre { padding: var(--ck-space-3); border: 1px solid var(--ck-color-border); border-radius: var(--ck-radius-md); }

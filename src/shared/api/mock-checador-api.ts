@@ -8,7 +8,7 @@ import {
   LugarPermitido, Metodo2fa, MiEstado, MiHorario, MiLugar, MiSeguridad, MisSaldos, NuevoEmpleado, Notificacion, Origen, Pendiente,
   PreferenciasNotif, InfoCodigoPostal, PosicionGps, RelojDispositivo, ResultadoIntegridad, ResumenHoy, Rol, Senal, SesionActiva, Solicitud, SolicitudArco, SolicitudLugar,
   AccionAuditoria, CambiosTurno, NuevoTurno, ResultadoEliminarTurno, DESCANSO_MINIMO_MIN, EstadoJornadaAbierta, EstadoPuntualidad, JornadaFuera, MARGEN_AVISO_SALIDA_MIN, Puntualidad,
-  TipoChecada, Turno, Usuario, UsuarioAdmin,
+  DecisionRevision, KioscoConfig, ResultadoIncidencia, TemaRevision, TipoChecada, Turno, Usuario, UsuarioAdmin,
 } from '../models/models';
 import {
   APP_ROL, CatalogosUsuarios, ChecadorApi, DatosUsuario, NuevaContingencia, NuevaCorreccion, NuevaIncidencia, NuevaSolicitud, NuevoLugar, OpcionesChecada, RolApp,
@@ -437,8 +437,23 @@ export class MockChecadorApi extends ChecadorApi {
     });
   }
 
+  async revisarChecadas(ids: string[], tema: TemaRevision, decision: DecisionRevision, comentario = ''): Promise<Checada[]> {
+    if (this.sinPermiso('resolver')) return falla(MSG_PERMISO);
+    if (['NoValida', 'Injustificado', 'Aclaracion'].includes(decision) && comentario.trim().length < 5) return falla('Escribe el motivo (mínimo 5 caracteres): la persona lo verá en su app.');
+    const u = this.sesion.usuario();
+    const cambiadas = this.checadas.filter((c) => ids.includes(c.id));
+    for (const c of cambiadas) {
+      const otras = (c.revisiones ?? []).filter((r) => r.tema !== tema);
+      c.revisiones = [...otras, { id: nuevoId('rv'), tema, decision, comentario: comentario.trim(), usuario: u?.nombre ?? 'RH', fecha: new Date().toISOString() }];
+    }
+    this.registrar('Revision', 'Checadas por revisar', `${decision}: ${cambiadas.length} checada(s)`);
+    return espera(cambiadas);
+  }
+
   async checadasRecientes(soloPorRevisar = false): Promise<Checada[]> {
-    const l = soloPorRevisar ? this.checadas.filter((c) => c.validacion !== 'Valida') : this.checadas;
+    // Por revisar: no es válida y RH no ha decidido (o pidió aclaración).
+    const decision = (c: Checada) => c.revisiones?.find((r) => r.tema === 'Ubicacion')?.decision;
+    const l = soloPorRevisar ? this.checadas.filter((c) => c.validacion !== 'Valida' && (!decision(c) || decision(c) === 'Aclaracion')) : this.checadas;
     return espera([...l].sort((a, b) => b.horaServidor.localeCompare(a.horaServidor)));
   }
 
@@ -520,6 +535,66 @@ export class MockChecadorApi extends ChecadorApi {
     return espera({ movidos });
   }
 
+  // ── Kioscos (demostración): misma forma y reglas que la API ───────
+  private readonly kioscosDb: KioscoConfig[] = [
+    { id: 'kc1', lugarId: 'l1', lugar: 'Sede Centro', nombre: 'Recepción', clave: 'demo-recp-cent-ro2k-ab7q', enLinea: true },
+    { id: 'kc2', lugarId: 'l2', lugar: 'Planta Norte', nombre: 'Acceso de planta', clave: 'demo-plan-tano-rte3-x9mz', enLinea: true },
+  ];
+
+  private claveKiosco(): string {
+    const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+    const c = Array.from(crypto.getRandomValues(new Uint32Array(20)), (n) => letras[n % letras.length]).join('');
+    return c.match(/.{4}/g)!.join('-');
+  }
+
+  async kioscosConfig(): Promise<KioscoConfig[]> {
+    const activos = new Set(LUGARES.map((l) => l.id));
+    return espera(this.kioscosDb.filter((k) => activos.has(k.lugarId)));
+  }
+
+  async crearKiosco(lugarId: string, nombre: string): Promise<KioscoConfig> {
+    if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
+    const l = LUGARES.find((x) => x.id === lugarId);
+    if (!l) return falla('No encontramos ese lugar.');
+    if (l.tipo === 'HomeOffice' || l.tipo === 'Itinerante') return falla('Los kioscos se instalan en un lugar físico de la empresa: una sede, un cliente o un lugar de contingencia.');
+    const n = nombre.trim();
+    if (n.length < 3) return falla('Escribe el nombre del kiosco o del área donde está (mínimo 3 letras).');
+    if (this.kioscosDb.some((k) => k.lugarId === lugarId && k.nombre === n)) return falla(`Ya hay un kiosco llamado “${n}” en ${l.nombre}.`);
+    const k: KioscoConfig = { id: nuevoId('kc'), lugarId, lugar: l.nombre, nombre: n, clave: this.claveKiosco(), enLinea: true };
+    this.kioscosDb.push(k);
+    this.registrar('Configuracion', `Kiosco ${n}`, `Agregó el kiosco ${n} en ${l.nombre}`);
+    return espera(k);
+  }
+
+  async modificarKiosco(id: string, nombre: string, enLinea: boolean): Promise<KioscoConfig> {
+    if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
+    const k = this.kioscosDb.find((x) => x.id === id);
+    if (!k) return falla('No encontramos ese kiosco.');
+    const n = nombre.trim();
+    if (n.length < 3) return falla('Escribe el nombre del kiosco o del área donde está (mínimo 3 letras).');
+    if (this.kioscosDb.some((x) => x.lugarId === k.lugarId && x.nombre === n && x.id !== id)) return falla(`Ya hay un kiosco llamado “${n}” en ${k.lugar}.`);
+    k.nombre = n;
+    k.enLinea = enLinea;
+    return espera(k);
+  }
+
+  async nuevaClaveKiosco(id: string): Promise<KioscoConfig> {
+    if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
+    const k = this.kioscosDb.find((x) => x.id === id);
+    if (!k) return falla('No encontramos ese kiosco.');
+    k.clave = this.claveKiosco();
+    this.registrar('Configuracion', `Kiosco ${k.nombre}`, `Generó una clave nueva para el kiosco ${k.nombre} (${k.lugar})`);
+    return espera(k);
+  }
+
+  async eliminarKiosco(id: string): Promise<void> {
+    if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
+    const i = this.kioscosDb.findIndex((x) => x.id === id);
+    if (i < 0) return falla('No encontramos ese kiosco.');
+    this.kioscosDb.splice(i, 1);
+    return espera(undefined);
+  }
+
   async ubicacionesColaboradores(): Promise<UbicacionColaborador[]> {
     const inicio = new Date();
     inicio.setHours(0, 0, 0, 0);
@@ -542,6 +617,14 @@ export class MockChecadorApi extends ChecadorApi {
         .map((l) => metros(ultima.posicion!, { latitud: l.latitud!, longitud: l.longitud! }));
       return { ...comun, estado: 'FueraDeLugar', distanciaMetros: cercanos.length ? Math.round(Math.min(...cercanos)) : undefined };
     }));
+  }
+
+  async lugaresDe(empleadoId: string): Promise<MiLugar[]> {
+    const e = this.empleadosDb.find((x) => x.id === empleadoId);
+    if (!e) return falla('No encontramos a ese colaborador.');
+    const deSede: MiLugar[] = LUGARES.filter((l) => l.nombre === e.sede).map((l) => ({
+      id: l.id, nombre: l.nombre, tipo: l.tipo, direccion: l.direccion, radioMetros: l.radioMetros, dias: 'Los de su turno', vigencia: l.vigencia, estado: 'Aprobado' }));
+    return espera([...deSede, ...this.lugaresEmpleados.filter((l) => l.empleadoId === empleadoId)]);
   }
 
   async solicitudesLugar(): Promise<SolicitudLugar[]> {
@@ -617,6 +700,66 @@ export class MockChecadorApi extends ChecadorApi {
     i.estado = cerrar ? 'Atendida' : 'EnAtencion';
     i.respuesta = respuesta;
     this.registrar('Cierre', `Incidencia de ${i.empleado}`, `${cerrar ? 'Atendió' : 'Tomó'} la incidencia: ${respuesta}`);
+    return espera(i);
+  }
+
+  // ── Casos de incidencia (demostración) ───────────────────────────
+  private casoAbierto(id: string): Incidencia | string {
+    const i = this.incidenciasDb.find((x) => x.id === id);
+    if (!i) return 'Incidencia no encontrada.';
+    if (i.estado === 'Atendida') return 'Ese caso ya está cerrado.';
+    return i;
+  }
+
+  private escribir(i: Incidencia, texto: string, interna: boolean): void {
+    const u = this.sesion.usuario();
+    if (!i.responsableId) { i.responsableId = u?.id; i.responsable = u?.nombre; i.tomadaEl = new Date().toISOString(); }
+    if (i.estado === 'Reportada') i.estado = 'EnAtencion';
+    i.mensajes = [...(i.mensajes ?? []), { id: nuevoId('mi'), autor: u?.nombre ?? 'RH', deRh: true, interna, texto, fecha: new Date().toISOString() }];
+  }
+
+  async tomarIncidencia(id: string): Promise<Incidencia> {
+    if (this.sinPermiso('resolver')) return falla(MSG_PERMISO);
+    const i = this.casoAbierto(id);
+    if (typeof i === 'string') return falla(i);
+    const anterior = i.responsable;
+    const u = this.sesion.usuario();
+    i.responsableId = u?.id; i.responsable = u?.nombre; i.tomadaEl = new Date().toISOString();
+    this.escribir(i, anterior && anterior !== u?.nombre ? `Tomó el caso; lo atendía ${anterior}.` : 'Tomó el caso.', true);
+    return espera(i);
+  }
+
+  async mensajeIncidencia(id: string, texto: string, interna: boolean): Promise<Incidencia> {
+    if (this.sinPermiso('resolver')) return falla(MSG_PERMISO);
+    if (texto.trim().length < 3) return falla(interna ? 'Escribe la nota.' : 'Escribe el mensaje para la persona.');
+    const i = this.casoAbierto(id);
+    if (typeof i === 'string') return falla(i);
+    this.escribir(i, texto.trim(), interna);
+    if (!interna) i.respuesta = texto.trim();
+    return espera(i);
+  }
+
+  async justificarRetardoIncidencia(id: string): Promise<Incidencia> {
+    const i = this.casoAbierto(id);
+    if (typeof i === 'string') return falla(i);
+    this.escribir(i, 'Justificó el retardo de entrada del día.', true);
+    return espera(i);
+  }
+
+  async vincularEquipoIncidencia(id: string): Promise<Incidencia> {
+    const i = this.casoAbierto(id);
+    if (typeof i === 'string') return falla(i);
+    return falla(`${i.empleado} no tiene equipos pendientes de vincular. Pídele que entre a la app desde su equipo nuevo.`);
+  }
+
+  async cerrarIncidencia(id: string, resultado: ResultadoIncidencia, nota: string): Promise<Incidencia> {
+    if (this.sinPermiso('resolver')) return falla(MSG_PERMISO);
+    if (nota.trim().length < 5) return falla('Escribe una nota para la persona (mínimo 5 caracteres).');
+    const i = this.casoAbierto(id);
+    if (typeof i === 'string') return falla(i);
+    this.escribir(i, `Caso cerrado: ${resultado}. ${nota.trim()}`, false);
+    i.estado = 'Atendida'; i.resultado = resultado; i.cerradaEl = new Date().toISOString(); i.respuesta = nota.trim();
+    this.registrar('Incidencia', `Incidencia de ${i.empleado}`, `Cerró el caso: ${resultado}`);
     return espera(i);
   }
 
@@ -961,8 +1104,10 @@ export class MockChecadorApi extends ChecadorApi {
     if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
     const nombre = f.nombre.trim().slice(0, 80);
     if (nombre.length < 3) return falla('Escribe el nombre del festivo (mínimo 3 letras).');
-    if (FESTIVOS.some((x) => x.fecha === f.fecha)) return falla('Ese día ya está marcado como festivo.');
-    const nuevo: Festivo = { fecha: f.fecha, nombre, nota: f.nota.trim().slice(0, 120) };
+    if (f.fecha < isoDia(new Date())) return falla('Elige un día de hoy en adelante: no se agregan festivos en fechas que ya pasaron.');
+    const choque = FESTIVOS.find((x) => x.fecha === f.fecha);
+    if (choque) return falla(choque.oficial ? `Ese día ya es ${choque.nombre}, descanso obligatorio por ley.` : 'Ese día ya es festivo de la empresa.');
+    const nuevo: Festivo = { fecha: f.fecha, nombre, nota: f.nota.trim().slice(0, 120), cadaAnio: !!f.cadaAnio, registro: f.fecha };
     FESTIVOS.push(nuevo);
     FESTIVOS.sort((a, b) => a.fecha.localeCompare(b.fecha));
     this.registrar('Configuracion', `Festivo ${nombre}`, `Agregó el festivo del ${nuevo.fecha}`);
@@ -973,10 +1118,12 @@ export class MockChecadorApi extends ChecadorApi {
     if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
     const i = FESTIVOS.findIndex((x) => x.fecha === fechaActual);
     if (i < 0) return falla('Festivo no encontrado.');
+    if (FESTIVOS[i]!.oficial) return falla('Es descanso obligatorio por ley: no se puede cambiar ni quitar.');
+    if (c.fecha < isoDia(new Date())) return falla('Elige un día de hoy en adelante: no se agregan festivos en fechas que ya pasaron.');
     const nombre = c.nombre.trim().slice(0, 80);
     if (nombre.length < 3) return falla('Escribe el nombre del festivo (mínimo 3 letras).');
     if (c.fecha !== fechaActual && FESTIVOS.some((x) => x.fecha === c.fecha)) return falla('Ese día ya está marcado como festivo.');
-    const nuevo: Festivo = { fecha: c.fecha, nombre, nota: c.nota.trim().slice(0, 120) };
+    const nuevo: Festivo = { fecha: c.fecha, nombre, nota: c.nota.trim().slice(0, 120), cadaAnio: !!c.cadaAnio, registro: c.fecha };
     FESTIVOS[i] = nuevo;
     FESTIVOS.sort((a, b) => a.fecha.localeCompare(b.fecha));
     this.registrar('Configuracion', `Festivo ${nombre}`, `Modificó el festivo del ${fechaActual}`);
@@ -987,6 +1134,7 @@ export class MockChecadorApi extends ChecadorApi {
     if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
     const i = FESTIVOS.findIndex((x) => x.fecha === fecha);
     if (i < 0) return falla('Festivo no encontrado.');
+    if (FESTIVOS[i]!.oficial) return falla('Es descanso obligatorio por ley: no se puede cambiar ni quitar.');
     const [quitado] = FESTIVOS.splice(i, 1);
     this.registrar('Configuracion', `Festivo ${quitado!.nombre}`, `Quitó el festivo del ${fecha}`);
     return espera(undefined);
@@ -1129,8 +1277,10 @@ export class MockChecadorApi extends ChecadorApi {
 
   async festivos(): Promise<Festivo[]> {
     const hoy = isoDia(new Date());
-    const finDeAnio = `${hoy.slice(0, 4)}-12-31`;
-    return espera(FESTIVOS.filter((f) => f.fecha >= hoy && f.fecha <= finDeAnio));
+    const fin = `${+hoy.slice(0, 4) + 1}-12-31`;
+    // Los de la empresa que se repiten aparecen también el año siguiente.
+    const repetidos = FESTIVOS.filter((f) => f.cadaAnio).map((f) => ({ ...f, fecha: `${+f.fecha.slice(0, 4) + 1}${f.fecha.slice(4)}` }));
+    return espera([...FESTIVOS, ...repetidos].filter((f) => f.fecha >= hoy && f.fecha <= fin).sort((a, b) => a.fecha.localeCompare(b.fecha)));
   }
 
   async correcciones(): Promise<Correccion[]> {
@@ -1262,6 +1412,22 @@ export class MockChecadorApi extends ChecadorApi {
     }
     this.registrar('Configuracion', 'Empleados', `Importó ${filas.length} colaborador(es) desde CSV y envió invitaciones por correo`);
     return espera(filas.length);
+  }
+
+  async altaEmpleado(d: NuevoEmpleado): Promise<Empleado> {
+    if (this.sinPermiso('configurar')) return falla(MSG_PERMISO);
+    const numero = d.numero.trim();
+    const correo = d.correo.trim().toLowerCase();
+    if (this.empleadosDb.some((e) => e.numero.toLowerCase() === numero.toLowerCase())) return falla(`El número ${numero} ya existe.`);
+    if (this.empleadosDb.some((e) => e.correo.toLowerCase() === correo)) return falla(`El correo ${correo} ya tiene cuenta.`);
+    const t = this.turnosDb.find((x) => x.id === d.turnoId);
+    if (!t) return falla('El turno no existe.');
+    const nuevo: Empleado = {
+      ...d, id: nuevoId('e'), numero, correo, nombre: d.nombre.trim(), tipoJornada: t.tipo, horario: `${t.entrada} – ${t.salida}`, cuenta: 'Invitada', estadoHoy: 'Ausente',
+    };
+    this.empleadosDb.push(nuevo);
+    this.registrar('Configuracion', `Colaborador ${nuevo.nombre}`, `Dio de alta al colaborador ${numero} y su cuenta de la app. Invitación para ${correo}`);
+    return espera(nuevo);
   }
 
   private registrar(accion: AccionAuditoria, objeto: string, detalle: string) {

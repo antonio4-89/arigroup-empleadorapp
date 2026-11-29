@@ -37,6 +37,41 @@
       </div>
     </section>
 
+    <section class="ck-stack" aria-labelledby="h-lugares">
+      <div class="ck-section-head">
+        <h2 id="h-lugares">Lugares permitidos</h2>
+        @if (solicitudesLugar().length) { <ion-badge color="warning">{{ solicitudesLugar().length }} solicitud(es)</ion-badge> }
+      </div>
+      <div class="ck-table-wrap">
+        <table class="ck-table">
+          <thead><tr><th>Lugar</th><th>Días y vigencia</th><th>Estado</th></tr></thead>
+          <tbody>
+            @for (l of asignados(); track l.id) {
+              <tr>
+                <td><strong>{{ l.nombre }}</strong><div class="ck-text-muted">{{ etqLugar[l.tipo] }} · {{ l.direccion }}</div></td>
+                <td>{{ l.dias }}<div class="ck-text-muted">{{ l.vigencia }}</div></td>
+                <td><ion-badge color="success">Asignado</ion-badge></td>
+              </tr>
+            }
+            @for (l of solicitudesLugar(); track l.id) {
+              <tr>
+                <td><strong>{{ l.nombre }}</strong><div class="ck-text-muted">{{ etqLugar[l.tipo] }} · {{ l.direccion }}</div></td>
+                <td>{{ l.dias }}<div class="ck-text-muted">{{ l.vigencia }}</div></td>
+                <td>
+                  <ion-badge [color]="clrAprobacion[l.estado]">{{ etqAprobacion[l.estado] }}</ion-badge>
+                  @if (l.comentarioResolucion) { <div class="ck-text-muted ck-text-sm">RH: {{ l.comentarioResolucion }}</div> }
+                </td>
+              </tr>
+            }
+            @if (!lugares().length) {
+              <tr><td colspan="3" class="ck-text-muted">Sin lugares asignados. Se le asignan solos los lugares que se llaman igual que su sede, o el que pida desde la app cuando RH lo apruebe.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (solicitudesLugar().length) { <p class="ck-text-sm ck-text-muted">Las solicitudes en revisión se aprueban o rechazan en Lugares.</p> }
+    </section>
+
     <section class="ck-stack" aria-labelledby="h-equipos">
       <div class="ck-section-head">
         <h2 id="h-equipos">Dispositivos registrados</h2>

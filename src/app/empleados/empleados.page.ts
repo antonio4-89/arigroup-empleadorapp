@@ -4,6 +4,7 @@ import { IonSearchbar } from '@ionic/angular';
 import { IonBadge, IonButton, ModalController } from '@ionic/angular';
 import { CLR_ESTADO_HOY, ChecadorApi, CkPageComponent, ETQ_ESTADO_HOY, ETQ_MODALIDAD, Empleado, EstadoHoy, Modalidad, PuedeDirective, CkPaginadorComponent, crearPaginacion, CkSelectComponent, CkOpcionComponent, CkIconComponent } from '@checador/shared';
 import { ImportarEmpleadosSheet } from './importar-empleados.sheet';
+import { NuevoEmpleadoSheet } from './nuevo-empleado.sheet';
 
 @Component({
   selector: 'app-empleados',
@@ -48,6 +49,16 @@ export class EmpleadosPage {
   }
 
   protected abrir(e: Empleado) { void this.router.navigate(['/empleados', e.id]); }
+
+  protected async nuevo(): Promise<void> {
+    const m = await this.modales.create({ component: NuevoEmpleadoSheet, componentProps: { empleados: this.todos() }, cssClass: 'ck-modal-form' });
+    await m.present();
+    const { role, data } = await m.onDidDismiss<Empleado>();
+    if (role === 'alta' && data) {
+      this.aviso.set(`Se dio de alta a ${data.nombre} (número ${data.numero}). Recibió una invitación por correo para activar su cuenta.`);
+      await this.cargar();
+    }
+  }
 
   protected async importar() {
     const m = await this.modales.create({ component: ImportarEmpleadosSheet, cssClass: 'ck-modal-wide' });

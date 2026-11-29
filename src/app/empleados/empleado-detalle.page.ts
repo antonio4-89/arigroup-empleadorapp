@@ -3,6 +3,7 @@ import { IonBadge, IonButton } from '@ionic/angular';
 import {
   CLR_DISPOSITIVO, CLR_ESTADO_HOY, CLR_VALIDACION, ChecadorApi, CkIconComponent, CkPageComponent, ConfirmarService, DispositivoDetalle, ETQ_CHECADA,
   ETQ_DISPOSITIVO, ETQ_ESTADO_HOY, ETQ_MODALIDAD, ETQ_VALIDACION, Empleado, FechaPipe, HoraPipe, ICO_PLATAFORMA, JornadaDia, PuedeDirective, Turno, fechaLocal,
+  CLR_APROBACION, ETQ_APROBACION, ETQ_LUGAR, MiLugar,
 } from '@checador/shared';
 import { MotivoService } from '../comun/motivo.service';
 import { AsistenciaChartComponent } from './asistencia-chart.component';
@@ -24,6 +25,9 @@ export class EmpleadoDetallePage {
   protected readonly turno = signal<Turno | null>(null);
   protected readonly equipos = signal<DispositivoDetalle[]>([]);
   protected readonly jornadas = signal<JornadaDia[]>([]);
+  protected readonly lugares = signal<MiLugar[]>([]);
+  protected readonly asignados = computed(() => this.lugares().filter((l) => l.estado === 'Aprobado'));
+  protected readonly solicitudesLugar = computed(() => this.lugares().filter((l) => l.estado !== 'Aprobado'));
   protected readonly rango = signal<Rango>(30);
   protected readonly rangos: Rango[] = [7, 14, 30];
   protected readonly abiertos = signal<ReadonlySet<string>>(new Set());
@@ -40,6 +44,9 @@ export class EmpleadoDetallePage {
   protected readonly etqChecada = ETQ_CHECADA;
   protected readonly etqValidacion = ETQ_VALIDACION;
   protected readonly clrValidacion = CLR_VALIDACION;
+  protected readonly etqLugar = ETQ_LUGAR;
+  protected readonly etqAprobacion = ETQ_APROBACION;
+  protected readonly clrAprobacion = CLR_APROBACION;
 
   /** Horas que se espera trabajar al día: el horario del turno menos la comida. */
   protected readonly metaHoras = computed(() => {
@@ -80,11 +87,13 @@ export class EmpleadoDetallePage {
     const e = todos.find((x) => x.id === id) ?? null;
     this.empleado.set(e);
     this.turno.set(turnos.find((t) => t.id === e?.turnoId) ?? null);
-    await Promise.all([this.cargarEquipos(), this.cargarHistorial()]);
+    await Promise.all([this.cargarEquipos(), this.cargarHistorial(), this.cargarLugares()]);
     this.cargado.set(true);
   }
 
   private async cargarEquipos() { this.equipos.set(await this.api.dispositivosDe(this.id())); }
+
+  private async cargarLugares() { this.lugares.set(await this.api.lugaresDe(this.id())); }
 
   private async cargarHistorial() {
     const hoy = new Date();

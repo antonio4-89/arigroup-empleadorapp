@@ -47,7 +47,7 @@ export const ETQ_EFECTO: Record<string, string> = {
   JornadaSuspendida: 'Jornada suspendida',
 };
 
-import { EstadoAprobacion, EstadoIncidencia, EstadoSenal, TipoIncidencia } from '../models/models';
+import { EstadoAprobacion, EstadoIncidencia, EstadoSenal, ResultadoIncidencia, TipoIncidencia } from '../models/models';
 
 export const ETQ_INCIDENCIA: Record<TipoIncidencia, string> = {
   Siniestro: 'Siniestro o accidente', EmergenciaMedica: 'Emergencia médica', CambioDeLugar: 'Cambio de lugar de trabajo',
@@ -59,6 +59,8 @@ export const ICO_INCIDENCIA: Record<TipoIncidencia, string> = {
 };
 export const ETQ_ESTADO_INCIDENCIA: Record<EstadoIncidencia, string> = { Reportada: 'Reportada', EnAtencion: 'En atención', Atendida: 'Atendida' };
 export const CLR_ESTADO_INCIDENCIA: Record<EstadoIncidencia, string> = { Reportada: 'warning', EnAtencion: 'primary', Atendida: 'success' };
+export const ETQ_RESULTADO_INCIDENCIA: Record<ResultadoIncidencia, string> = { Justificado: 'Justificado', NoProcede: 'No procede', Canalizado: 'Canalizado' };
+export const CLR_RESULTADO_INCIDENCIA: Record<ResultadoIncidencia, string> = { Justificado: 'success', NoProcede: 'danger', Canalizado: 'primary' };
 export const ETQ_APROBACION: Record<EstadoAprobacion, string> = { Aprobado: 'Aprobado', Pendiente: 'En revisión', Rechazado: 'Rechazado' };
 export const CLR_APROBACION: Record<EstadoAprobacion, string> = { Aprobado: 'success', Pendiente: 'warning', Rechazado: 'danger' };
 export const ICO_SENAL: Record<EstadoSenal, string> = { ok: 'checkmark-circle', alerta: 'warning', falla: 'close-circle' };
@@ -70,16 +72,23 @@ export const CLR_DISPOSITIVO: Record<EstadoDispositivo, string> = { Aprobado: 's
 export const ICO_PLATAFORMA: Record<PlataformaDispositivo, string> = { iOS: 'phone-portrait-outline', Android: 'phone-portrait-outline', Web: 'desktop-outline' };
 
 import {
-  AccionAuditoria, Alcance, DerechoArco, EstadoArco, EstadoControl, EstadoCuenta, Metodo2fa, MotivoRetardo, Rol, TipoAlcance, TipoNotificacion,
+  AccionAuditoria, Alcance, DecisionRevision, DerechoArco, EstadoArco, EstadoControl, EstadoCuenta, Metodo2fa, MotivoRetardo, Rol, TipoAlcance, TipoNotificacion,
 } from '../models/models';
 
 export const ETQ_ACCION: Record<AccionAuditoria, string> = {
   Aprobacion: 'Aprobación', Rechazo: 'Rechazo', Declaracion: 'Declaración', Cierre: 'Cierre', Correccion: 'Corrección', Configuracion: 'Configuración',
-  Exportacion: 'Exportación', Rol: 'Cambio de rol', Usuario: 'Cuentas de usuario', Privacidad: 'Privacidad', Acceso: 'Acceso',
+  Exportacion: 'Exportación', Rol: 'Cambio de rol', Usuario: 'Cuentas de usuario', Privacidad: 'Privacidad', Acceso: 'Acceso', Revision: 'Revisión de checadas', Incidencia: 'Caso de incidencia',
 };
 export const CLR_ACCION: Record<AccionAuditoria, string> = {
   Aprobacion: 'success', Rechazo: 'danger', Declaracion: 'warning', Cierre: 'medium', Correccion: 'primary', Configuracion: 'primary',
-  Exportacion: 'warning', Rol: 'danger', Usuario: 'secondary', Privacidad: 'secondary', Acceso: 'medium',
+  Exportacion: 'warning', Rol: 'danger', Usuario: 'secondary', Privacidad: 'secondary', Acceso: 'medium', Revision: 'primary', Incidencia: 'warning',
+};
+
+export const ETQ_DECISION: Record<DecisionRevision, string> = {
+  Validada: 'Validada', NoValida: 'No válida', Justificado: 'Justificado', Injustificado: 'Injustificado', Aclaracion: 'Pide aclaración',
+};
+export const CLR_DECISION: Record<DecisionRevision, string> = {
+  Validada: 'success', NoValida: 'danger', Justificado: 'success', Injustificado: 'danger', Aclaracion: 'warning',
 };
 export const ETQ_ARCO: Record<DerechoArco, string> = { Acceso: 'Acceso', Rectificacion: 'Rectificación', Cancelacion: 'Cancelación', Oposicion: 'Oposición' };
 export const AYUDA_ARCO: Record<DerechoArco, string> = {
