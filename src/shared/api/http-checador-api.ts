@@ -10,7 +10,7 @@ import {
 import { SessionService } from '../auth/session.service';
 import { clave } from '../ui/almacen';
 import { huellaDispositivo } from '../ui/huella';
-import { CatalogosUsuarios, ChecadorApi, DatosUsuario, UbicacionLugar, NuevaContingencia, NuevaCorreccion, NuevaIncidencia, NuevaSolicitud, NuevoLugar, OpcionesChecada } from './checador-api';
+import { APP_ROL, CatalogosUsuarios, ChecadorApi, DatosUsuario, UbicacionLugar, NuevaContingencia, NuevaCorreccion, NuevaIncidencia, NuevaSolicitud, NuevoLugar, OpcionesChecada } from './checador-api';
 
 export const API_URL = new InjectionToken<string>('API_URL');
 
@@ -27,11 +27,13 @@ export class HttpChecadorApi extends ChecadorApi {
   private readonly base = inject(API_URL).replace(/\/$/, '');
   private readonly sesion = inject(SessionService);
   private readonly router = inject(Router);
+  /** La API rechaza en el Portal RH las cuentas de colaborador. */
+  private readonly aplicacion = inject(APP_ROL) === 'empleado' ? 'Colaborador' : 'PortalRh';
   private desafio = '';
   private renovando: Promise<boolean> | null = null;
 
   async login(usuario: string, password: string) {
-    const r = await this.llamar<{ requiere2fa: boolean; desafio: string }>('POST', '/api/auth/login', { usuario: usuario.trim(), password }, false);
+    const r = await this.llamar<{ requiere2fa: boolean; desafio: string }>('POST', '/api/auth/login', { usuario: usuario.trim(), password, aplicacion: this.aplicacion }, false);
     this.desafio = r.desafio;
     return { requiere2fa: r.requiere2fa };
   }

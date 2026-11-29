@@ -8,6 +8,8 @@ import { CODIGO_2FA_DUMMY } from '../api/mock-checador-api';
 import { SessionService } from '../auth/session.service';
 import { CkInputComponent } from './ck-input.component';
 
+const SIN_PORTAL = 'Esta cuenta es de colaborador y no tiene acceso al Portal RH. Para checar y hacer trámites usa la app Colaborador.';
+
 @Component({
   selector: 'ck-login',
   imports: [CkInputComponent, CkIconComponent, CkLogoComponent, IonContent, IonButton],
@@ -80,7 +82,15 @@ export class LoginPage {
 
   protected async verificar() {
     await this.ejecutar(async () => {
-      this.sesion.iniciar(await this.api.verificar2fa(this.codigo()));
+      const usuario = await this.api.verificar2fa(this.codigo());
+      // La API ya lo rechaza en el paso 1; esto cubre una API anterior que no lo hacía.
+      if (this.rol !== 'empleado' && usuario.rol === 'Empleado') {
+        await this.api.salir();
+        this.paso.set(1);
+        this.codigo.set('');
+        throw new Error(SIN_PORTAL);
+      }
+      this.sesion.iniciar(usuario);
       await this.router.navigateByUrl('/');
     });
   }
