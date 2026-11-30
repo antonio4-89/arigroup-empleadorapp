@@ -12,14 +12,21 @@
 
   &__columnas { display: grid; gap: var(--ck-space-1) var(--ck-space-4); grid-template-columns: max-content 1fr; margin: 0; padding: var(--ck-space-3); border-radius: var(--ck-radius-md); background: var(--ck-color-bg); font-size: var(--ck-font-size-sm); div { display: contents; } dt { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: var(--ck-font-weight-semibold); } dd { margin: 0; color: var(--ck-color-text-muted); } }
 
-  &__manual { font-size: var(--ck-font-size-sm); summary { cursor: pointer; color: var(--ck-color-primary); padding: var(--ck-space-1) 0; } ck-input { margin: var(--ck-space-2) 0; } }
 
   &__resumen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ck-space-3); }
   .ck-chip { display: inline-flex; align-items: center; gap: var(--ck-space-1); }
   .ck-chip--alerta { color: var(--ck-color-danger); border-color: color-mix(in srgb, var(--ck-color-danger) 40%, var(--ck-color-border)); &[aria-checked='true'] { background: var(--ck-color-danger); color: var(--ck-color-surface); } }
   &__ok { display: inline-flex; align-items: center; gap: var(--ck-space-1); color: var(--ck-color-success); font-size: var(--ck-font-size-sm); font-weight: var(--ck-font-weight-semibold); }
 
-  &__tabla { max-height: 20rem; overflow: auto; thead th { position: sticky; top: 0; z-index: 1; } tr.is-error td { background: color-mix(in srgb, var(--ck-color-danger) 6%, var(--ck-color-surface)); } .ck-icon { vertical-align: -0.125em; } }
+  &__tabla { max-height: 24rem; overflow: auto; thead th { position: sticky; top: 0; z-index: 1; } tr.is-error td { background: color-mix(in srgb, var(--ck-color-danger) 6%, var(--ck-color-surface)); } .ck-icon { vertical-align: -0.125em; }
+    th, td { white-space: nowrap; }
+  }
+  // Qué falla en la fila: una línea por error, junto a la columna donde está.
+  &__revision { min-width: 18rem; white-space: normal !important;
+    ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--ck-space-1); }
+  }
+  &__celda-error { color: var(--ck-color-danger); font-weight: var(--ck-font-weight-semibold); text-decoration: underline wavy color-mix(in srgb, var(--ck-color-danger) 60%, transparent); text-underline-offset: 3px; }
+  &__errores { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ck-space-2) var(--ck-space-3); p { flex: 1 1 20rem; margin: 0; } }
 
   // Botones de importar siempre a la vista al desplazar la lista.
   &__acciones { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: var(--ck-space-1); margin: 0 calc(var(--ck-space-4) * -1); padding: var(--ck-space-3) var(--ck-space-4) calc(var(--ck-space-2) + env(safe-area-inset-bottom, 0px)); background: var(--ck-color-bg); border-top: 1px solid var(--ck-color-border); }

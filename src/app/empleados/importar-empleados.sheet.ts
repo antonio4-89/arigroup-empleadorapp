@@ -1,35 +1,35 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { IonButton, IonContent, ModalController } from '@ionic/angular';
-import { CkIconComponent, CkInputComponent, ChecadorApi, Modalidad, NuevoEmpleado, TipoJornada, Turno } from '@checador/shared';
-import { FilaBruta, leerArchivo, leerCsv } from './lector-archivo';
-
-interface Fila { linea: number; datos: Partial<NuevoEmpleado>; errores: string[] }
+import { CkIconComponent, ChecadorApi, Modalidad, NuevoEmpleado, TipoJornada, Turno, fechaLocal } from '@checador/shared';
+import { FilaBruta, leerArchivo } from './lector-archivo';
 
 type Campo = 'numero' | 'nombre' | 'correo' | 'puesto' | 'departamento' | 'sede' | 'modalidad' | 'jornada' | 'turno' | 'ingreso';
 
+/** Un error de la fila y la columna donde está, para marcar esa celda. */
+interface ErrorFila { campo: Campo; texto: string }
+/** `crudo` es lo que trae el archivo, tal cual; `datos` es lo que se manda a importar. */
+interface Fila { linea: number; crudo: Record<Campo, string>; datos: Partial<NuevoEmpleado>; turno: string; errores: ErrorFila[] }
+
+/** [2, 5, 9] → "2, 5 y 9". */
+const lista = (n: number[]) => (n.length < 2 ? `${n[0] ?? ''}` : `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}`);
+
 /** Columnas en el orden de la plantilla, con los nombres con que se reconocen en la fila de encabezados. */
-const COLUMNAS: { campo: Campo; titulo: string; ayuda: string; alias: string[] }[] = [
-  { campo: 'numero', titulo: 'numero', ayuda: 'Número de colaborador, único.', alias: ['numero', 'no', 'num', 'numerodeempleado', 'id'] },
-  { campo: 'nombre', titulo: 'nombre', ayuda: 'Nombre completo.', alias: ['nombre', 'nombrecompleto'] },
-  { campo: 'correo', titulo: 'correo', ayuda: 'Correo donde llegará la invitación.', alias: ['correo', 'email', 'correoelectronico', 'correocorporativo'] },
-  { campo: 'puesto', titulo: 'puesto', ayuda: 'Puesto o cargo.', alias: ['puesto', 'cargo'] },
-  { campo: 'departamento', titulo: 'departamento', ayuda: 'Área o departamento.', alias: ['departamento', 'area'] },
-  { campo: 'sede', titulo: 'sede', ayuda: 'Sede o planta donde trabaja.', alias: ['sede', 'planta'] },
-  { campo: 'modalidad', titulo: 'modalidad', ayuda: 'Presencial, HomeOffice, Hibrido o Itinerante.', alias: ['modalidad'] },
-  { campo: 'jornada', titulo: 'jornada', ayuda: 'Diurna, Nocturna o Mixta.', alias: ['jornada', 'tipodejornada', 'tipojornada'] },
-  { campo: 'turno', titulo: 'turno', ayuda: 'Clave (t1…t7) o nombre del turno.', alias: ['turno'] },
-  { campo: 'ingreso', titulo: 'ingreso', ayuda: 'Fecha de ingreso (AAAA-MM-DD o fecha de Excel).', alias: ['ingreso', 'fechadeingreso', 'fechaingreso'] },
+const COLUMNAS: { campo: Campo; titulo: string; encabezado: string; ayuda: string; alias: string[] }[] = [
+  { campo: 'numero', titulo: 'numero', encabezado: 'Número', ayuda: 'Número de colaborador, único.', alias: ['numero', 'no', 'num', 'numerodeempleado', 'id'] },
+  { campo: 'nombre', titulo: 'nombre', encabezado: 'Nombre', ayuda: 'Nombre completo.', alias: ['nombre', 'nombrecompleto'] },
+  { campo: 'correo', titulo: 'correo', encabezado: 'Correo', ayuda: 'Correo donde llegará la invitación.', alias: ['correo', 'email', 'correoelectronico', 'correocorporativo'] },
+  { campo: 'puesto', titulo: 'puesto', encabezado: 'Puesto', ayuda: 'Puesto o cargo.', alias: ['puesto', 'cargo'] },
+  { campo: 'departamento', titulo: 'departamento', encabezado: 'Área', ayuda: 'Área o departamento.', alias: ['departamento', 'area'] },
+  { campo: 'sede', titulo: 'sede', encabezado: 'Sede', ayuda: 'Sede donde trabaja, tal como está en Lugares.', alias: ['sede', 'planta'] },
+  { campo: 'modalidad', titulo: 'modalidad', encabezado: 'Modalidad', ayuda: 'Presencial, HomeOffice, Hibrido o Itinerante.', alias: ['modalidad'] },
+  { campo: 'jornada', titulo: 'jornada', encabezado: 'Jornada', ayuda: 'Diurna, Nocturna o Mixta.', alias: ['jornada', 'tipodejornada', 'tipojornada'] },
+  { campo: 'turno', titulo: 'turno', encabezado: 'Turno', ayuda: 'Nombre del turno, tal como está en Turnos. Varias personas pueden tener el mismo.', alias: ['turno'] },
+  { campo: 'ingreso', titulo: 'ingreso', encabezado: 'Ingreso', ayuda: 'Fecha de ingreso (AAAA-MM-DD o fecha de Excel).', alias: ['ingreso', 'fechadeingreso', 'fechaingreso'] },
 ];
 
 const CABECERA = COLUMNAS.map((c) => c.titulo).join(',');
-const EJEMPLO = [
-  CABECERA,
-  '9001,Ana Torres,ana.torres@grupodemo.mx,Analista de Costos,Finanzas,Sede Centro,Presencial,Diurna,t2,2026-11-02',
-  '9002,Bruno Salazar,bruno.salazar@grupodemo.mx,Soldador,Producción,Planta Norte,Presencial,Mixta,t4,2026-11-09',
-  '9003,Carla Ibarra,carla.ibarra,Diseñadora,Marketing,Sede Centro,HomeOffice,Diurna,t7,2026-11-16',
-  '1001,Duplicado Prueba,duplicado@grupodemo.mx,Auxiliar,Sistemas,Sede Centro,Presencial,Diurna,t1,2026-11-16',
-  '9004,Elena Cruz,elena.cruz@grupodemo.mx,Chofer,Logística,Planta Norte,Remoto,Diurna,t6,2026-11-23',
-].join('\n');
+/** Una celda de CSV: entre comillas solo si trae separadores o comillas. */
+const celdaCsv = (s: string) => (/[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 const MODALIDADES: Record<string, Modalidad> = { presencial: 'Presencial', homeoffice: 'HomeOffice', hibrido: 'Hibrido', itinerante: 'Itinerante' };
 const JORNADAS: Record<string, TipoJornada> = { diurna: 'Diurna', nocturna: 'Nocturna', mixta: 'Mixta' };
@@ -46,7 +46,7 @@ function aFecha(v: string): string {
 
 @Component({
   selector: 'app-importar-empleados',
-  imports: [CkInputComponent, CkIconComponent, IonContent, IonButton],
+  imports: [CkIconComponent, IonContent, IonButton],
   template: `
     <ion-content>
       <div class="ck-sheet ck-import">
@@ -67,7 +67,16 @@ function aFecha(v: string): string {
               </div>
               @if (ayuda()) {
                 <dl class="ck-import__columnas">
-                  @for (c of columnas; track c.campo) { <div><dt>{{ c.titulo }}</dt><dd>{{ c.ayuda }}</dd></div> }
+                  @for (c of columnas; track c.campo) {
+                    <div>
+                      <dt>{{ c.titulo }}</dt>
+                      <dd>
+                        {{ c.ayuda }}
+                        @if (c.campo === 'turno' && turnos().length) { <br />Opciones: {{ nombresTurnos() }}. }
+                        @if (c.campo === 'sede') { <br />{{ sedes().length ? 'Opciones: ' + sedes().join(', ') + '.' : 'Todavía no hay sedes: agrégalas primero en Lugares.' }} }
+                      </dd>
+                    </div>
+                  }
                 </dl>
               }
             </div>
@@ -92,11 +101,6 @@ function aFecha(v: string): string {
                 }
               </div>
               @if (errorLectura()) { <p class="ck-notice ck-notice--error" role="alert">{{ errorLectura() }}</p> }
-              <details class="ck-import__manual">
-                <summary>Pegar los datos en lugar de subir un archivo</summary>
-                <ck-input aria-label="Datos de la plantilla" rows="5" [value]="texto()" variante="mono" (cambio)="pegar($event)" />
-                <button type="button" class="ck-link" (click)="pegar(ejemplo)">Cargar datos de ejemplo</button>
-              </details>
             </div>
           </li>
 
@@ -117,18 +121,38 @@ function aFecha(v: string): string {
                       </button>
                     }
                   </div>
-                  @if (invalidas()) { <p class="ck-text-sm ck-text-muted">Las filas con errores no se importarán. Corrígelas en tu archivo y vuelve a subirlo.</p> }
+                  @if (aviso()) { <p class="ck-notice ck-notice--ok" role="status">{{ aviso() }}</p> }
+                  @if (invalidas()) {
+                    <div class="ck-import__errores">
+                      <p class="ck-text-sm ck-text-muted">
+                        {{ aviso() ? 'Estas filas no se importaron.' : 'Las filas con errores no se importarán.' }}
+                        Descárgalas en un archivo aparte, corrígelas ahí y súbelo de nuevo: ya no llevan a las personas que sí entraron.
+                      </p>
+                      <ion-button size="small" fill="outline" (click)="descargarErrores()">
+                        <ck-icon slot="start" name="download" />Descargar {{ invalidas() === 1 ? 'la fila' : 'las ' + invalidas() + ' filas' }} con errores
+                      </ion-button>
+                    </div>
+                  }
                   <div class="ck-table-wrap ck-import__tabla">
                     <table class="ck-table">
-                      <thead><tr><th>Fila</th><th>Número</th><th>Nombre</th><th>Correo</th><th>Turno</th><th>Revisión</th></tr></thead>
+                      <thead>
+                        <tr>
+                          <th>Fila</th><th>Revisión</th>
+                          @for (c of columnas; track c.campo) { <th>{{ c.encabezado }}</th> }
+                        </tr>
+                      </thead>
                       <tbody>
                         @for (f of visibles(); track f.linea) {
                           <tr [class.is-error]="f.errores.length">
-                            <td>{{ f.linea }}</td><td>{{ f.datos.numero }}</td><td>{{ f.datos.nombre }}</td><td>{{ f.datos.correo }}</td><td>{{ f.datos.turnoId }}</td>
-                            <td>
-                              @if (f.errores.length) { <span class="ck-text-danger"><ck-icon name="circle-exclamation" /> {{ f.errores.join(' · ') }}</span> }
-                              @else { <span class="ck-text-success"><ck-icon name="circle-check" /> Lista</span> }
+                            <td>{{ f.linea }}</td>
+                            <td class="ck-import__revision">
+                              @if (f.errores.length) {
+                                <ul class="ck-text-danger">@for (e of f.errores; track $index) { <li><ck-icon name="circle-exclamation" /> {{ e.texto }}</li> }</ul>
+                              } @else { <span class="ck-text-success"><ck-icon name="circle-check" /> Lista</span> }
                             </td>
+                            @for (c of columnas; track c.campo) {
+                              <td [class.ck-import__celda-error]="conError(f, c.campo)">{{ c.campo === 'turno' ? f.turno : f.crudo[c.campo] }}</td>
+                            }
                           </tr>
                         }
                       </tbody>
@@ -145,7 +169,7 @@ function aFecha(v: string): string {
           <ion-button expand="block" [disabled]="validas().length === 0 || ocupado()" (click)="importar()">
             {{ validas().length ? 'Importar ' + validas().length + ' colaborador(es) y enviar invitaciones' : 'Importar colaboradores' }}
           </ion-button>
-          <ion-button expand="block" fill="clear" (click)="ctrl.dismiss(null, 'cancelada')">Cancelar</ion-button>
+          <ion-button expand="block" fill="clear" (click)="cerrar()">{{ importados ? 'Listo' : 'Cancelar' }}</ion-button>
         </div>
       </div>
     </ion-content>
@@ -154,23 +178,39 @@ export class ImportarEmpleadosSheet {
   private readonly api = inject(ChecadorApi);
   protected readonly ctrl = inject(ModalController);
   protected readonly columnas = COLUMNAS;
-  protected readonly ejemplo = EJEMPLO;
 
   protected readonly bruto = signal<FilaBruta[]>([]);
   protected readonly archivo = signal<{ nombre: string } | null>(null);
-  protected readonly texto = signal('');
   protected readonly errorLectura = signal('');
   protected readonly error = signal('');
   protected readonly ocupado = signal(false);
   protected readonly sobre = signal(false);
   protected readonly ayuda = signal(false);
   protected readonly filtro = signal<'todas' | 'errores'>('todas');
-  protected readonly existentes = signal<Set<string>>(new Set());
+  protected readonly aviso = signal('');
+  /** Número de colaborador → nombre de quien ya lo tiene. */
+  protected readonly numerosExistentes = signal(new Map<string, string>());
+  /** Correo → de quién es (colaborador o cuenta del portal). */
+  protected readonly correosExistentes = signal(new Map<string, string>());
   protected readonly turnos = signal<Turno[]>([]);
+  /** Sedes de Lugares: la API rechaza la carga completa si una fila trae una sede que no existe. */
+  protected readonly sedes = signal<string[]>([]);
+  protected readonly nombresTurnos = computed(() => this.turnos().map((t) => t.nombre).join(', '));
+  /** Personas importadas mientras la hoja estuvo abierta (puede haber varias cargas). */
+  protected importados = 0;
 
   constructor() {
-    this.api.empleados().then((e) => this.existentes.set(new Set(e.map((x) => x.numero))));
+    void this.cargarExistentes();
     this.api.turnos().then((t) => this.turnos.set(t));
+    this.api.lugares().then((l) => this.sedes.set(l.filter((x) => x.tipo === 'Sede').map((x) => x.nombre).sort((a, b) => a.localeCompare(b, 'es'))));
+  }
+
+  private async cargarExistentes(): Promise<void> {
+    const [empleados, cuentas] = await Promise.all([this.api.empleados(), this.api.usuariosAdmin().catch(() => [])]);
+    this.numerosExistentes.set(new Map(empleados.map((e) => [e.numero.toLowerCase(), e.nombre])));
+    const correos = new Map<string, string>(cuentas.map((u) => [u.correo.toLowerCase(), `la cuenta del portal de ${u.nombre}`]));
+    for (const e of empleados) correos.set(e.correo.toLowerCase(), e.nombre);
+    this.correosExistentes.set(correos);
   }
 
   /** Columna de cada campo: por nombre si hay fila de encabezados, o por posición si no la hay. */
@@ -185,7 +225,7 @@ export class ImportarEmpleadosSheet {
       const i = primera.findIndex((h) => c.alias.includes(h));
       if (i < 0) faltantes.push(c.titulo); else indice[c.campo] = i;
     });
-    return { datos: hayEncabezado ? filas.slice(1) : filas, indice, faltantes };
+    return { encabezado: hayEncabezado ? filas[0] ?? null : null, datos: hayEncabezado ? filas.slice(1) : filas, indice, faltantes };
   });
 
   protected readonly faltantes = computed(() => this.estructura().faltantes);
@@ -193,29 +233,57 @@ export class ImportarEmpleadosSheet {
   protected readonly filas = computed<Fila[]>(() => {
     const { datos, indice, faltantes } = this.estructura();
     if (faltantes.length) return [];
-    const vistos = new Set<string>();
+    const crudos = datos.map(({ linea, celdas }) => ({
+      linea, crudo: Object.fromEntries(COLUMNAS.map((c) => [c.campo, (celdas[indice[c.campo]] ?? '').trim()])) as Record<Campo, string>,
+    }));
+    // Número y correo no se repiten; el turno y la sede sí: muchas personas comparten turno y sede.
+    // Se anota en qué filas aparece cada número y cada correo, para decir dónde está el repetido.
+    const filasDe = (campo: Campo) => {
+      const m = new Map<string, number[]>();
+      for (const { linea, crudo } of crudos) if (crudo[campo]) m.set(crudo[campo].toLowerCase(), [...(m.get(crudo[campo].toLowerCase()) ?? []), linea]);
+      return m;
+    };
+    const numerosEnArchivo = filasDe('numero');
+    const correosEnArchivo = filasDe('correo');
     const turnos = this.turnos();
-    return datos.map(({ linea, celdas }) => {
-      const v = (c: Campo) => (celdas[indice[c]] ?? '').trim();
-      const errores: string[] = [];
-      const numero = v('numero'), nombre = v('nombre'), correo = v('correo');
-      const modalidad = MODALIDADES[norm(v('modalidad'))];
-      const jornada = JORNADAS[norm(v('jornada'))];
-      const turno = turnos.find((t) => norm(t.id) === norm(v('turno')) || norm(t.nombre) === norm(v('turno')));
-      const ingreso = aFecha(v('ingreso'));
+    const sedes = this.sedes();
 
-      if (!numero) errores.push('Falta el número');
-      else if (this.existentes().has(numero) || vistos.has(numero)) errores.push('Número repetido');
-      if (numero) vistos.add(numero);
-      if (!nombre) errores.push('Falta el nombre');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) errores.push('Correo inválido');
-      if (!modalidad) errores.push('Modalidad no válida');
-      if (!jornada) errores.push('Jornada no válida');
-      if (!turno) errores.push('Turno no válido');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(ingreso)) errores.push('Fecha de ingreso inválida');
+    return crudos.map(({ linea, crudo }) => {
+      const errores: ErrorFila[] = [];
+      const falla = (campo: Campo, texto: string) => errores.push({ campo, texto });
+      const numero = crudo.numero, nombre = crudo.nombre, correo = crudo.correo.toLowerCase();
+      const modalidad = MODALIDADES[norm(crudo.modalidad)];
+      const jornada = JORNADAS[norm(crudo.jornada)];
+      // Por nombre, tal como se ve en Turnos (sin importar mayúsculas ni acentos).
+      const turno = turnos.find((t) => norm(t.nombre) === norm(crudo.turno) || norm(t.id) === norm(crudo.turno));
+      const sede = sedes.find((s) => norm(s) === norm(crudo.sede));
+      const ingreso = aFecha(crudo.ingreso);
+
+      if (!numero) falla('numero', 'Falta el número');
+      else {
+        const duenio = this.numerosExistentes().get(numero.toLowerCase());
+        if (duenio) falla('numero', `El número ${numero} ya es de ${duenio}, colaborador registrado`);
+        const otras = (numerosEnArchivo.get(numero.toLowerCase()) ?? []).filter((l) => l !== linea);
+        if (otras.length) falla('numero', `El número ${numero} se repite en este archivo (también en la fila ${lista(otras)})`);
+      }
+      if (!nombre) falla('nombre', 'Falta el nombre');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) falla('correo', 'Correo inválido');
+      else {
+        const duenio = this.correosExistentes().get(correo);
+        if (duenio) falla('correo', `El correo ya es de ${duenio}`);
+        const otras = (correosEnArchivo.get(correo) ?? []).filter((l) => l !== linea);
+        if (otras.length) falla('correo', `El correo se repite en este archivo (también en la fila ${lista(otras)})`);
+      }
+      if (!crudo.sede) falla('sede', 'Falta la sede');
+      else if (!sede) falla('sede', `La sede “${crudo.sede}” no está en Lugares`);
+      if (!modalidad) falla('modalidad', crudo.modalidad ? `La modalidad “${crudo.modalidad}” no existe` : 'Falta la modalidad');
+      if (!jornada) falla('jornada', crudo.jornada ? `La jornada “${crudo.jornada}” no existe` : 'Falta la jornada');
+      if (!crudo.turno) falla('turno', 'Falta el turno');
+      else if (!turno) falla('turno', `No hay un turno “${crudo.turno}”`);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ingreso)) falla('ingreso', 'Fecha de ingreso inválida');
       return {
-        linea, errores,
-        datos: { numero, nombre, correo, puesto: v('puesto'), departamento: v('departamento'), sede: v('sede'), modalidad, tipoJornada: jornada, turnoId: turno?.id ?? v('turno'), fechaIngreso: ingreso } };
+        linea, crudo, errores, turno: turno?.nombre ?? crudo.turno,
+        datos: { numero, nombre, correo, puesto: crudo.puesto, departamento: crudo.departamento, sede: sede ?? crudo.sede, modalidad, tipoJornada: jornada, turnoId: turno?.id ?? '', fechaIngreso: ingreso } };
     });
   });
 
@@ -223,13 +291,40 @@ export class ImportarEmpleadosSheet {
   protected readonly invalidas = computed(() => this.filas().length - this.validas().length);
   protected readonly visibles = computed(() => (this.filtro() === 'errores' ? this.filas().filter((f) => f.errores.length) : this.filas()));
 
+  protected conError(f: Fila, campo: Campo): boolean { return f.errores.some((e) => e.campo === campo); }
+
+  /** Encabezados y una fila de ejemplo con un turno y una sede que sí existen. */
   protected plantilla() {
-    const blob = new Blob(['﻿' + EJEMPLO.split('\n').slice(0, 2).join('\n')], { type: 'text/csv;charset=utf-8' });
+    const ejemplo = ['9001', 'Ana Torres', 'ana.torres@empresa.mx', 'Analista de Costos', 'Finanzas', this.sedes()[0] ?? 'Sede Centro', 'Presencial',
+      this.turnos()[0]?.tipo ?? 'Diurna', this.turnos()[0]?.nombre ?? 'Administrativo', fechaLocal()].map(celdaCsv).join(',');
+    this.descargar('plantilla-colaboradores.csv', CABECERA + '\n' + ejemplo);
+  }
+
+  /**
+   * Solo las filas con errores, con las mismas columnas que la plantilla y una al final con lo que hay que corregir.
+   * Se corrige ahí y se vuelve a subir tal cual: la columna de errores se ignora al leerlo.
+   */
+  protected descargarErrores() {
+    const conErrores = this.filas().filter((f) => f.errores.length);
+    const filas = conErrores.map((f) => [
+      ...COLUMNAS.map((c) => (c.campo === 'ingreso' ? aFecha(f.crudo.ingreso) : f.crudo[c.campo])),
+      f.errores.map((e) => e.texto).join(' · '),
+    ].map(celdaCsv).join(','));
+    const base = (this.archivo()?.nombre ?? 'colaboradores').replace(/\.(csv|xlsx|txt)$/i, '');
+    this.descargar(`${base}-con-errores.csv`, [CABECERA + ',errores', ...filas].join('\n'));
+  }
+
+  private descargar(nombre: string, contenido: string) {
+    const blob = new Blob(['﻿' + contenido], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'plantilla-colaboradores.csv';
+    a.download = nombre;
     a.click();
     URL.revokeObjectURL(a.href);
+  }
+
+  protected cerrar(): Promise<boolean> {
+    return this.importados ? this.ctrl.dismiss(this.importados, 'importado') : this.ctrl.dismiss(null, 'cancelada');
   }
 
   protected elegido(e: Event) {
@@ -251,25 +346,18 @@ export class ImportarEmpleadosSheet {
     this.bruto.set([]);
     this.errorLectura.set('');
     this.filtro.set('todas');
-  }
-
-  protected pegar(t: string) {
-    this.texto.set(t);
-    this.archivo.set(null);
-    this.errorLectura.set('');
-    this.filtro.set('todas');
-    this.bruto.set(leerCsv(t));
+    this.aviso.set('');
   }
 
   private async leer(f: File) {
     this.errorLectura.set('');
     this.filtro.set('todas');
+    this.aviso.set('');
     try {
       const filas = await leerArchivo(f);
       if (!filas.length) throw new Error('El archivo no tiene filas. Usa la plantilla para llenarlo.');
       this.bruto.set(filas);
       this.archivo.set({ nombre: f.name });
-      this.texto.set('');
     } catch (x) {
       this.quitar();
       this.errorLectura.set((x as Error).message);
@@ -280,8 +368,17 @@ export class ImportarEmpleadosSheet {
     this.ocupado.set(true);
     this.error.set('');
     try {
+      const conErrores = new Set(this.filas().filter((f) => f.errores.length).map((f) => f.linea));
       const n = await this.api.importarEmpleados(this.validas().map((f) => f.datos as NuevoEmpleado));
-      await this.ctrl.dismiss(n, 'importado');
+      this.importados += n;
+      if (!conErrores.size) { await this.ctrl.dismiss(this.importados, 'importado'); return; }
+
+      // Los que ya entraron salen de la lista: quedan solo las filas por corregir, listas para descargarse.
+      const { encabezado } = this.estructura();
+      await this.cargarExistentes();
+      this.bruto.set(this.bruto().filter((b) => b === encabezado || conErrores.has(b.linea)));
+      this.filtro.set('todas');
+      this.aviso.set(`Se importaron ${n} colaborador(es) y cada uno recibió su invitación. Faltan ${conErrores.size} fila(s) por corregir.`);
     } catch (e) { this.error.set((e as Error).message); } finally { this.ocupado.set(false); }
   }
 }
