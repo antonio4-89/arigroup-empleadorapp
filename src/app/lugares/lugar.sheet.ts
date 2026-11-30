@@ -29,8 +29,9 @@ import { ChecadorApi, CkInputComponent, CkOpcionComponent, CkSelectComponent, Lu
         <span class="ck-text-sm ck-text-muted">Toca el mapa para colocar el pin, o arrástralo. Se usa para validar las checadas dentro del radio.</span>
       </div>
       <div class="ck-grid">
-        <ck-input label="Latitud" type="number" [value]="latitud()" (cambio)="escribir('lat', $event)" />
-        <ck-input label="Longitud" type="number" [value]="longitud()" (cambio)="escribir('lon', $event)" />
+        <!-- step="any": sin él, el navegador solo acepta enteros y no deja guardar coordenadas como 19.432608. -->
+        <ck-input label="Latitud" type="number" step="any" min="-90" max="90" [value]="latitud()" (cambio)="escribir('lat', $event)" />
+        <ck-input label="Longitud" type="number" step="any" min="-180" max="180" [value]="longitud()" (cambio)="escribir('lon', $event)" />
       </div>
 
       @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
