@@ -11,7 +11,7 @@ export const ETQ_VALIDACION: Record<Validacion, string> = {
 export const CLR_VALIDACION: Record<Validacion, string> = { Valida: 'success', PorRevisar: 'warning', FueraDeLugar: 'danger' };
 export const CLS_VALIDACION: Record<Validacion, string> = { Valida: 'valida', PorRevisar: 'revisar', FueraDeLugar: 'fuera' };
 export const ETQ_SOLICITUD: Record<TipoSolicitud, string> = {
-  Permiso: 'Permiso', Vacaciones: 'Vacaciones', HorasExtra: 'Horas extra', Incapacidad: 'Incapacidad', Comision: 'Comisión',
+  Permiso: 'Permiso', Vacaciones: 'Vacaciones', HorasExtra: 'Horas extra', Incapacidad: 'Incapacidad', Comision: 'Comisión', HabilitarEntrada: 'Habilitar entrada',
 };
 export const ETQ_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = { Pendiente: 'Pendiente', Aprobada: 'Aprobada', Rechazada: 'Rechazada' };
 export const CLR_ESTADO_SOLICITUD: Record<EstadoSolicitud, string> = { Pendiente: 'warning', Aprobada: 'success', Rechazada: 'danger' };

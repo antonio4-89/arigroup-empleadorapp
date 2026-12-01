@@ -124,6 +124,7 @@
               <td>{{ etqChecada[c.tipo] }}</td>
               <td>
                 {{ c.lugar }}
+                @if (c.direccion) { <div class="ck-text-sm ck-text-muted" title="Dirección aproximada de las coordenadas (OpenStreetMap)">Cerca de {{ c.direccion }}</div> }
                 @if (c.posicion) {
                   <div><button type="button" class="ck-link ck-text-sm" [attr.aria-label]="'Ver en el mapa la checada de ' + c.empleado" (click)="verEnMapa(c)">Ver en el mapa</button></div>
                 }

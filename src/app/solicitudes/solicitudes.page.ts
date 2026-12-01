@@ -44,7 +44,10 @@ export class SolicitudesPage {
   protected async aprobar(s: Solicitud) {
     const r = await this.confirmar.pedir({
       icono: 'checkmark-circle', titulo: '¿Deseas autorizar\nesta solicitud?',
-      descripcion: `${this.etqTipo[s.tipo]} de ${s.empleado}. Se le avisará y quedará registrada tu decisión.`, textoAceptar: 'Autorizar' });
+      descripcion: s.tipo === 'HabilitarEntrada'
+        ? `${s.empleado} podrá registrar hoy su entrada con su hora real; el retardo queda registrado y el día deja de contar como inasistencia.`
+        : `${this.etqTipo[s.tipo]} de ${s.empleado}. Se le avisará y quedará registrada tu decisión.`,
+      textoAceptar: 'Autorizar' });
     if (!r) return;
     await this.api.resolverSolicitud(s.id, true, 'Autorizado');
     await this.cargar();
@@ -53,7 +56,8 @@ export class SolicitudesPage {
   protected async rechazar(s: Solicitud) {
     const r = await this.motivo.pedir({
       titulo: 'Rechazar solicitud', subtitulo: `${s.empleado} · ${this.etqTipo[s.tipo]}`, detalle: [s.motivo],
-      etiqueta: 'Motivo', sugerencias: ['Sin cobertura esos días', 'Falta comprobante', 'Fuera de política'], obligatorio: true,
+      etiqueta: 'Motivo', obligatorio: true,
+      sugerencias: s.tipo === 'HabilitarEntrada' ? ['Llegada fuera de horario sin causa justificada', 'Fuera de política'] : ['Sin cobertura esos días', 'Falta comprobante', 'Fuera de política'],
       textoPrincipal: 'Rechazar', colorPrincipal: 'danger' });
     if (!r) return;
     await this.api.resolverSolicitud(s.id, false, r.texto);

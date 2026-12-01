@@ -2,14 +2,14 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { IonSearchbar } from '@ionic/angular';
 import { IonButton } from '@ionic/angular';
 import {
-  AcuseEmpleado, ChecadorApi, CkPageComponent, CkPaginadorComponent, CkStatComponent, FechaPipe, FilaReporte, crearPaginacion,
+  AcuseEmpleado, ChecadorApi, CkPageComponent, CkPaginadorComponent, CkStatComponent, FechaPipe, FilaReporte, NumeroPipe, crearPaginacion, redondear,
 } from '@checador/shared';
 
 type Vista = 'semana' | 'limites' | 'constancias';
 
 @Component({
   selector: 'app-reportes',
-  imports: [IonSearchbar, CkPageComponent, CkPaginadorComponent, CkStatComponent, IonButton, FechaPipe],
+  imports: [IonSearchbar, CkPageComponent, CkPaginadorComponent, CkStatComponent, IonButton, FechaPipe, NumeroPipe],
   templateUrl: './reportes.page.html',
 })
 export class ReportesPage {
@@ -29,7 +29,7 @@ export class ReportesPage {
   protected readonly totales = computed(() => {
     const f = this.filas();
     const s = (k: keyof FilaReporte) => f.reduce((a, x) => a + (x[k] as number), 0);
-    return { extra: s('extraDobles') + s('extraTriples'), sinAutorizar: s('extraSinAutorizar'), retardos: s('retardos'), faltas: s('faltas'), alertas: s('alertas') };
+    return { extra: redondear(s('extraDobles') + s('extraTriples')), sinAutorizar: redondear(s('extraSinAutorizar')), retardos: s('retardos'), faltas: s('faltas'), alertas: s('alertas') };
   });
 
   protected readonly filtradas = computed(() => {
@@ -59,7 +59,7 @@ export class ReportesPage {
 
   protected exportarCsv() {
     const cab = ['Colaborador', 'Dias', 'Horas ordinarias', 'Horas extra', 'Extra sin autorizar', 'Retardos', 'Faltas', 'Alertas'];
-    const lineas = this.filas().map((f) => [f.empleado, f.diasTrabajados, f.horasOrdinarias, f.extraDobles + f.extraTriples, f.extraSinAutorizar, f.retardos, f.faltas, f.alertas].join(','));
+    const lineas = this.filas().map((f) => [f.empleado, f.diasTrabajados, redondear(f.horasOrdinarias), redondear(f.extraDobles + f.extraTriples), redondear(f.extraSinAutorizar), f.retardos, f.faltas, f.alertas].join(','));
     const blob = new Blob(['﻿' + [cab.join(','), ...lineas].join('\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

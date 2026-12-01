@@ -137,7 +137,7 @@ export function solicitudesMasivas(empleados: Empleado[]): Solicitud[] {
   const tipos: TipoSolicitud[] = ['Permiso', 'Vacaciones', 'HorasExtra', 'Incapacidad', 'Comision'];
   const motivos: Record<TipoSolicitud, string[]> = {
     Permiso: ['Cita médica', 'Trámite personal', 'Asunto familiar'], Vacaciones: ['Vacaciones de fin de año', 'Descanso', 'Viaje familiar'],
-    HorasExtra: ['Cierre de producción', 'Entrega urgente', 'Inventario'], Incapacidad: ['Incapacidad IMSS', 'Reposo médico'], Comision: ['Visita a cliente', 'Capacitación externa'],
+    HorasExtra: ['Cierre de producción', 'Entrega urgente', 'Inventario'], Incapacidad: ['Incapacidad IMSS', 'Reposo médico'], Comision: ['Visita a cliente', 'Capacitación externa'], HabilitarEntrada: ['Se descompuso el transporte'],
   };
   const out: Solicitud[] = [];
   const pool = empleados.slice(EMPLEADOS.length);

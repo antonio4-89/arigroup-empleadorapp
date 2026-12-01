@@ -27,10 +27,13 @@ import {
 } from './mock-masivo';
 import { VENTANA_KIOSCO_MS, codigoKiosco, hashCorto } from './sello';
 import { COMIDA_CORTA_MIN, DESFASE_COMIDA, DESFASE_LLEGADA, DemoService, MIN_DESPUES_DE_SALIDA } from '../ui/demo.service';
-import { ETQ_EFECTO, ETQ_SOLICITUD, textoAlcance } from '../ui/etiquetas';
+import { ETQ_CHECADA, ETQ_EFECTO, ETQ_SOLICITUD, ETQ_VALIDACION, textoAlcance } from '../ui/etiquetas';
 import { PERMISOS, ROLES_GESTIONABLES, Accion } from '../auth/permisos';
 import { SessionService } from '../auth/session.service';
 import { clave } from '../ui/almacen';
+import { fechaLocal } from '../ui/fechas';
+
+import { ENCABEZADO_EXPEDIENTE, lineaCsv, sha256Hex } from './expediente';
 
 export const CODIGO_2FA_DUMMY = '123456';
 const LATENCIA_MS = 250;
@@ -330,6 +333,15 @@ export class MockChecadorApi extends ChecadorApi {
     const j = this.jornadaHoy;
     if (!j || j.estado === 'Cerrada' || j.estado === estado) return;
     j.estado = estado;
+  }
+
+  async habilitarEntrada(motivo: string): Promise<Solicitud> {
+    if (motivo.trim().length < 5) return falla('Cuéntale a RH por qué llegas a esta hora (mínimo 5 caracteres).');
+    const hoy = isoDia(new Date());
+    const yo = this.empleadosDb.find((e) => e.id === YO)!;
+    const nueva: Solicitud = { id: nuevoId('s'), empleadoId: yo.id, empleado: yo.nombre, tipo: 'HabilitarEntrada', desde: hoy, hasta: hoy, motivo: motivo.trim(), estado: 'Pendiente', creada: new Date().toISOString() };
+    this.solicitudesDb.push(nueva);
+    return espera(nueva);
   }
 
   async continuarJornada(horas: number, motivo: string): Promise<Solicitud> {
@@ -955,6 +967,27 @@ export class MockChecadorApi extends ChecadorApi {
   async registrarExportacion(detalle: string): Promise<void> {
     this.registrar('Exportacion', 'Expediente de inspección', detalle);
     return espera(undefined);
+  }
+
+  /** Como la API: todas las checadas del periodo, por colaborador y en orden, y la entrega en la bitácora con la huella del archivo. */
+  async descargarExpediente(desde: string, hasta: string, referencia: string): Promise<Blob> {
+    if (hasta < desde) throw new Error('La fecha final no puede ser anterior a la inicial.');
+    if (hasta > fechaLocal()) throw new Error('El periodo no puede incluir días que todavía no llegan.');
+    const dia = (iso: string) => fechaLocal(new Date(iso));
+    const numero = new Map(this.empleadosDb.map((e) => [e.id, e.numero]));
+    const checadas = this.checadas
+      .filter((c) => dia(c.horaServidor) >= desde && dia(c.horaServidor) <= hasta)
+      .sort((a, b) => (numero.get(a.empleadoId) ?? '').localeCompare(numero.get(b.empleadoId) ?? '') || a.horaServidor.localeCompare(b.horaServidor));
+    const filas = checadas.map((c) => lineaCsv([
+      c.folio, dia(c.horaServidor), dia(c.horaServidor), new Date(c.horaServidor).toLocaleTimeString('en-GB'), numero.get(c.empleadoId) ?? '', c.empleado,
+      ETQ_CHECADA[c.tipo], c.lugar, ETQ_VALIDACION[c.validacion], c.origen === 'Movil' ? 'App' : c.origen, c.diferida ? 'Sí' : 'No', c.sello, c.selloAnterior,
+    ]));
+    const archivo = new Blob(['﻿' + [lineaCsv(ENCABEZADO_EXPEDIENTE), ...filas].join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const personas = new Set(checadas.map((c) => c.empleadoId)).size;
+    const ref = referencia.trim() ? `. Referencia: ${referencia.trim()}` : '';
+    this.registrar('Exportacion', 'Expediente para la autoridad laboral', `Del ${desde} al ${hasta}: ${filas.length} registros de ${personas} personas${ref}. SHA-256 ${await sha256Hex(archivo)}`);
+    await espera(undefined);
+    return archivo;
   }
 
   async usuariosAdmin(): Promise<UsuarioAdmin[]> { return espera(this.usuariosDb); }

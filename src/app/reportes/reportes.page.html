@@ -1,10 +1,10 @@
 <ck-page titulo="Reportes" [menu]="true">
   <div class="ck-stat-grid">
-    <ck-stat [valor]="totales().extra" etiqueta="Horas extra" tono="primary" />
-    <ck-stat [valor]="totales().sinAutorizar" etiqueta="Extra sin autorización" tono="warning" />
-    <ck-stat [valor]="totales().retardos" etiqueta="Retardos" tono="warning" />
-    <ck-stat [valor]="totales().faltas" etiqueta="Faltas" tono="danger" />
-    <ck-stat [valor]="totales().alertas" etiqueta="Alertas de límite" tono="danger" />
+    <ck-stat [valor]="totales().extra | ckNumero" etiqueta="Horas extra" tono="primary" />
+    <ck-stat [valor]="totales().sinAutorizar | ckNumero" etiqueta="Extra sin autorización" tono="warning" />
+    <ck-stat [valor]="totales().retardos | ckNumero" etiqueta="Retardos" tono="warning" />
+    <ck-stat [valor]="totales().faltas | ckNumero" etiqueta="Faltas" tono="danger" />
+    <ck-stat [valor]="totales().alertas | ckNumero" etiqueta="Alertas de límite" tono="danger" />
   </div>
 
   <div class="ck-toolbar">
@@ -28,8 +28,8 @@
           <tbody>
             @for (f of pag.visibles(); track f.empleadoId) {
               <tr>
-                <td>{{ f.empleado }}</td><td class="num">{{ f.diasTrabajados }}</td><td class="num">{{ f.horasOrdinarias }}</td>
-                <td class="num">{{ f.extraDobles + f.extraTriples }}</td><td class="num" [class.ck-text-warning]="f.extraSinAutorizar > 0">{{ f.extraSinAutorizar }}</td>
+                <td>{{ f.empleado }}</td><td class="num">{{ f.diasTrabajados }}</td><td class="num">{{ f.horasOrdinarias | ckNumero }}</td>
+                <td class="num">{{ f.extraDobles + f.extraTriples | ckNumero }}</td><td class="num" [class.ck-text-warning]="f.extraSinAutorizar > 0">{{ f.extraSinAutorizar | ckNumero }}</td>
                 <td class="num">{{ f.retardos }}@if (f.retardosJustificados) { <div class="ck-text-muted ck-text-sm">+{{ f.retardosJustificados }} justif.</div> }</td><td class="num" [class.ck-text-danger]="f.faltas > 0">{{ f.faltas }}</td>
               </tr>
             } @empty {
@@ -48,7 +48,7 @@
           <li class="ck-list__item">
             <div class="ck-row ck-row--between">
               <strong>{{ f.empleado }}</strong>
-              <span [class]="cerca(f) ? 'ck-pill ck-pill--warning' : 'ck-pill'">{{ f.extraDobles + f.extraTriples }} de {{ limiteSemana }} h · {{ f.diasConExtra }} de {{ limiteDias }} días</span>
+              <span [class]="cerca(f) ? 'ck-pill ck-pill--warning' : 'ck-pill'">{{ f.extraDobles + f.extraTriples | ckNumero }} de {{ limiteSemana }} h · {{ f.diasConExtra }} de {{ limiteDias }} días</span>
             </div>
             <div class="ck-meter" [class.ck-meter--warn]="cerca(f)" role="progressbar" [attr.aria-valuenow]="pct(f)" aria-valuemin="0" aria-valuemax="100" [attr.aria-label]="'Horas extra de ' + f.empleado">
               <span [style.width.%]="pct(f)"></span>

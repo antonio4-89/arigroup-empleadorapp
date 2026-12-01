@@ -107,11 +107,36 @@
 
 .ck-stat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  /* Columnas de 9rem o más, pero nunca menos de dos por fila (en teléfonos angostos 9rem no alcanzaba para dos). */
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, calc(50% - var(--ck-space-3) / 2)), 1fr));
   gap: var(--ck-space-3);
 }
 
+/* Sin recuadros, para cifras dentro de otra tarjeta (la constancia): dos por fila, cada una con una línea fina arriba.
+   Si son impares, la primera ocupa la fila completa. */
+.ck-stat-grid--plano {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--ck-space-4);
+
+  > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+
+  .ck-stat {
+    gap: 2px;
+    padding: var(--ck-space-3) 0;
+    border: 0;
+    border-top: 1px solid var(--ck-color-border);
+    border-radius: 0;
+    background: none;
+  }
+
+  .ck-stat__value { font-size: 1.375rem; }
+}
+
+/* El elemento <ck-stat>: sin ancho mínimo, para que el número largo se corte con «…» en vez de ensanchar la cuadrícula. */
+.ck-stat-host { display: block; min-width: 0; }
+
 .ck-stat {
+  min-width: 0;
   --ck-stat-accent: var(--ck-color-text);
   display: flex;
   flex-direction: column;
@@ -125,8 +150,25 @@
   &--danger { --ck-stat-accent: var(--ck-color-danger); }
   &--primary { --ck-stat-accent: var(--ck-color-primary); }
 
-  &__value { font-size: 1.5rem; font-weight: var(--ck-font-weight-semibold); line-height: var(--ck-line-height-tight); color: var(--ck-stat-accent); white-space: nowrap; }
+  &__value { font-size: 1.5rem; font-weight: var(--ck-font-weight-semibold); line-height: var(--ck-line-height-tight); color: var(--ck-stat-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__label { font-size: var(--ck-font-size-sm); color: var(--ck-color-text-muted); }
+}
+
+/* Valor completo de un texto cortado con «…» (directiva ckRecorte). Va en <body>, encima de todo. */
+.ck-tooltip {
+  position: fixed;
+  z-index: 30000;
+  max-width: min(20rem, calc(100vw - 1rem));
+  padding: var(--ck-space-1) var(--ck-space-2);
+  border-radius: var(--ck-radius-sm);
+  background: var(--ck-color-nav-bg);
+  color: var(--ck-color-nav-text);
+  box-shadow: var(--ck-shadow-md);
+  font-size: var(--ck-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }
 
 .ck-list {

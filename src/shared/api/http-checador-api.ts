@@ -19,6 +19,7 @@ interface RespuestaSesion { usuario: Usuario; accessToken: string; refreshToken:
 interface ProblemaHttp { title?: string; detail?: string; errors?: Record<string, string[]> }
 
 const TIEMPO_MAXIMO_MS = 20_000;
+const TIEMPO_EXPEDIENTE_MS = 300_000;
 const KEY_TOKENS = clave('tokens');
 const CAMPOS_DE_FECHA = new Set(['desde', 'hasta', 'fecha', 'hora']);
 
@@ -94,6 +95,7 @@ export class HttpChecadorApi extends ChecadorApi {
   misSolicitudes() { return this.llamar<Solicitud[]>('GET', '/api/solicitudes'); }
   crearSolicitud(s: NuevaSolicitud) { return this.llamar<Solicitud>('POST', '/api/solicitudes', s); }
   continuarJornada(horas: number, motivo: string) { return this.llamar<Solicitud>('POST', '/api/jornada/continuar', { horas, motivo }); }
+  habilitarEntrada(motivo: string) { return this.llamar<Solicitud>('POST', '/api/jornada/habilitar-entrada', { motivo }); }
 
   miConsentimiento() { return this.llamar<Consentimiento>('GET', '/api/consentimiento'); }
   aceptarConsentimiento() { return this.llamar<Consentimiento>('POST', '/api/consentimiento'); }
@@ -194,6 +196,18 @@ export class HttpChecadorApi extends ChecadorApi {
   cumplimiento() { return this.llamar<ControlCumplimiento[]>('GET', '/api/rh/cumplimiento'); }
   verificarIntegridad() { return this.llamar<ResultadoIntegridad>('POST', '/api/rh/integridad'); }
   registrarExportacion(detalle: string) { return this.llamar<void>('POST', '/api/rh/exportaciones', { detalle }); }
+
+  /** La API escribe el CSV y anota la entrega en la bitácora. Un año de checadas puede tardar: se le da más tiempo que a una llamada normal. */
+  async descargarExpediente(desde: string, hasta: string, referencia: string): Promise<Blob> {
+    const cuerpo = { desde, hasta, referencia: referencia.trim() || null };
+    let r = await this.enviar('POST', '/api/rh/expediente', cuerpo, true, TIEMPO_EXPEDIENTE_MS);
+    if (r.status === 401) {
+      if (await this.renovar()) r = await this.enviar('POST', '/api/rh/expediente', cuerpo, true, TIEMPO_EXPEDIENTE_MS);
+      if (r.status === 401) await this.expirar();
+    }
+    if (!r.ok) throw await this.errorDe(r);
+    return r.blob();
+  }
   async simularAlteracion(): Promise<void> { }
 
   arco() { return this.llamar<SolicitudArco[]>('GET', '/api/rh/arco'); }
@@ -240,13 +254,13 @@ export class HttpChecadorApi extends ChecadorApi {
     return (texto ? JSON.parse(texto) : undefined) as T;
   }
 
-  private enviar(metodo: string, ruta: string, cuerpo: unknown, conSesion: boolean) {
+  private enviar(metodo: string, ruta: string, cuerpo: unknown, conSesion: boolean, tiempoMs = TIEMPO_MAXIMO_MS) {
     const cabeceras: Record<string, string> = { Accept: 'application/json' };
     if (cuerpo !== undefined) cabeceras['Content-Type'] = 'application/json';
     const tokens = conSesion ? this.leerTokens() : null;
     if (tokens) cabeceras['Authorization'] = `Bearer ${tokens.acceso}`;
     return fetch(this.base + ruta, {
-      method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo, (k, v) => (v === '' && CAMPOS_DE_FECHA.has(k) ? null : v)), signal: AbortSignal.timeout(TIEMPO_MAXIMO_MS),
+      method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo, (k, v) => (v === '' && CAMPOS_DE_FECHA.has(k) ? null : v)), signal: AbortSignal.timeout(tiempoMs),
     });
   }
 

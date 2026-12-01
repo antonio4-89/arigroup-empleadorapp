@@ -53,6 +53,8 @@ export abstract class ChecadorApi {
   abstract crearSolicitud(s: NuevaSolicitud): Promise<Solicitud>;
   /** Pasó la hora de salida y el empleado sigue trabajando: pide validar el tiempo extra (no se cuenta solo). */
   abstract continuarJornada(horas: number, motivo: string): Promise<Solicitud>;
+  /** La entrada de hoy ya cerró: pide a RH que la habilite. */
+  abstract habilitarEntrada(motivo: string): Promise<Solicitud>;
   abstract miConsentimiento(): Promise<Consentimiento>;
   abstract aceptarConsentimiento(): Promise<Consentimiento>;
   abstract reiniciarConsentimiento(): Promise<void>;
@@ -124,6 +126,8 @@ export abstract class ChecadorApi {
   abstract simularAlteracion(restaurar: boolean): Promise<void>;
   abstract auditoria(): Promise<EventoAuditoria[]>;
   abstract registrarExportacion(detalle: string): Promise<void>;
+  /** Expediente para la autoridad laboral: todas las checadas del periodo (fechas AAAA-MM-DD) en CSV. La entrega queda en la bitácora. */
+  abstract descargarExpediente(desde: string, hasta: string, referencia: string): Promise<Blob>;
   abstract usuariosAdmin(): Promise<UsuarioAdmin[]>;
   abstract catalogosUsuarios(): Promise<CatalogosUsuarios>;
   abstract crearUsuario(d: DatosUsuario): Promise<UsuarioAdmin>;

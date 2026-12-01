@@ -65,6 +65,8 @@ export interface Checada {
   horaDispositivo?: string;
   /** Decisión vigente de RH de cada tema (ubicación y retardo). La checada en sí no cambia. */
   revisiones?: RevisionChecada[];
+  /** Fuera de un lugar aprobado: dirección aproximada de las coordenadas (geocodificación inversa, se completa después). */
+  direccion?: string | null;
 }
 
 /** Sobre qué decide RH: si vale el lugar de la checada o si su retardo se justifica. */
@@ -139,7 +141,8 @@ export interface JornadaDia {
   extraAutorizada?: boolean;
 }
 
-export type TipoSolicitud = 'Permiso' | 'Vacaciones' | 'HorasExtra' | 'Incapacidad' | 'Comision';
+/** HabilitarEntrada: la entrada del día ya cerró y la persona pide a RH que la deje registrarla. */
+export type TipoSolicitud = 'Permiso' | 'Vacaciones' | 'HorasExtra' | 'Incapacidad' | 'Comision' | 'HabilitarEntrada';
 export type EstadoSolicitud = 'Pendiente' | 'Aprobada' | 'Rechazada';
 
 export interface Solicitud {
@@ -269,6 +272,17 @@ export interface MiEstado {
   notificacionesSinLeer: number;
   /** Presente cuando ya pasó la hora de salida del turno y no hay checada de salida. */
   jornadaFuera?: JornadaFuera;
+  /** Presente cuando la entrada de hoy ya cerró sin registrarse: el día cuenta como inasistencia salvo que RH la habilite. */
+  entradaCerrada?: EntradaCerrada | null;
+}
+
+/** La entrada cierra `limiteMin` minutos después de la hora de entrada del turno (`cierre`, HH:mm). */
+export interface EntradaCerrada {
+  cierre: string;
+  limiteMin: number;
+  /** Estado de la última petición a RH para habilitarla; vacío si no ha pedido. */
+  solicitud?: EstadoSolicitud | null;
+  comentario?: string | null;
 }
 
 export interface MiResumen {
@@ -323,6 +337,8 @@ export interface EntornoDetectado {
   motivos: string[];
   sinRed: boolean;
   desfaseRelojSegundos: number;
+  /** Solo al registrar la entrada: ya pasó el cierre y RH no la ha habilitado. */
+  entradaCerrada?: EntradaCerrada | null;
 }
 
 export type EstadoAprobacion = 'Aprobado' | 'Pendiente' | 'Rechazado';
