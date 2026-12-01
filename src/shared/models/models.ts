@@ -138,7 +138,10 @@ export interface JornadaDia {
   extraTriples: number;
   minutosRetardo: number;
   alertas: string[];
+  /** Sin dato si no hubo extra; true si RH aprobó todas las horas; false si alguna quedó fuera de lo aprobado. */
   extraAutorizada?: boolean;
+  /** Horas extra que quedaron fuera de lo que RH aprobó ese día. */
+  extraSinAutorizar?: number;
 }
 
 /** HabilitarEntrada: la entrada del día ya cerró y la persona pide a RH que la deje registrarla. */

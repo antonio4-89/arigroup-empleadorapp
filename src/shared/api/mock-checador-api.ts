@@ -1525,7 +1525,7 @@ export class MockChecadorApi extends ChecadorApi {
       permisosConGoceUsados: mias.filter((s) => s.tipo === 'Permiso' && s.estado === 'Aprobada').reduce((a, s) => a + diasEntre(s.desde, s.hasta), 0),
       permisosConGoceLimite: 6,
       diasIncapacidadAnio: mias.filter((s) => s.tipo === 'Incapacidad' && s.estado === 'Aprobada').reduce((a, s) => a + diasEntre(s.desde, s.hasta), 0),
-      extraAutorizadasMes: this.historial.filter((d) => d.fecha.slice(0, 7) === mes && d.extraAutorizada).reduce((a, d) => a + d.extraDobles + d.extraTriples, 0),
+      extraAutorizadasMes: this.historial.filter((d) => d.fecha.slice(0, 7) === mes).reduce((a, d) => a + d.extraDobles + d.extraTriples - (d.extraSinAutorizar ?? 0), 0),
     };
   }
 
@@ -1569,7 +1569,7 @@ export class MockChecadorApi extends ChecadorApi {
       horasOrdinarias: Math.round(dias.reduce((a, d) => a + d.horasOrdinarias, 0) * 100) / 100,
       extraDobles: Math.round(dias.reduce((a, d) => a + d.extraDobles, 0) * 100) / 100,
       extraTriples: Math.round(dias.reduce((a, d) => a + d.extraTriples, 0) * 100) / 100,
-      extraSinAutorizar: Math.round(dias.filter((d) => d.extraAutorizada === false).reduce((a, d) => a + d.extraDobles + d.extraTriples, 0) * 100) / 100,
+      extraSinAutorizar: Math.round(dias.reduce((a, d) => a + (d.extraSinAutorizar ?? 0), 0) * 100) / 100,
     };
     return {
       mes, folio, sello: hashCorto(`${folio}|${JSON.stringify(totales)}`), emitida: new Date(sig.getFullYear(), sig.getMonth(), 1, 8).toISOString(),
@@ -1888,8 +1888,8 @@ function generarHistorial(): JornadaDia[] {
     else if (i === 3) out.push({ ...base, estado: 'Retardo', entrada: '09:22', salida: undefined, minutosRetardo: 22, horasOrdinarias: 7.63, alertas: ['Salida sin registrar: corrección pendiente'] });
     else if (i % 17 === 0) { const r = 12 + (i % 5) * 6; out.push({ ...base, estado: 'Retardo', entrada: hhmm(540 + r), minutosRetardo: r, horasOrdinarias: 8 - r / 60 }); }
     else if (i === 6) out.push({ ...base, entrada: '08:58', salida: '20:10', extraDobles: 2.17, extraAutorizada: true });
-    else if (i === 7) out.push({ ...base, entrada: '08:55', salida: '21:30', extraDobles: 3, extraTriples: 0.5, extraAutorizada: true, alertas: ['Excede 3 horas extra en el día (Art. 66)'] });
-    else if (i % 11 === 0) out.push({ ...base, salida: '19:30', extraDobles: 1.5, extraAutorizada: false, alertas: ['Horas extra sin autorización previa'] });
+    else if (i === 7) out.push({ ...base, entrada: '08:55', salida: '21:30', extraDobles: 3, extraTriples: 0.5, extraAutorizada: false, extraSinAutorizar: 1.5, alertas: ['Excede 3 horas extra en el día (Art. 66)', 'Tiempo extra sin autorizar: 1 h 30 min más de lo aprobado (2 h)'] });
+    else if (i % 11 === 0) out.push({ ...base, salida: '19:30', extraDobles: 1.5, extraAutorizada: false, extraSinAutorizar: 1.5, alertas: ['Tiempo extra sin autorizar'] });
     else out.push(base);
   }
   return out;
