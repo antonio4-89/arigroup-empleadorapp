@@ -1,0 +1,168 @@
+<ck-page titulo="Checadas por revisar" [menu]="true">
+  <div class="ck-filters">
+    <div class="ck-chips" role="group" aria-label="Filtro">
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'revisar'" (click)="cambiar('revisar')">Por revisar ({{ porRevisar() }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'retardos'" (click)="cambiar('retardos')">Retardos ({{ retardos().total }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'revisadas'" (click)="cambiar('revisadas')">Revisadas ({{ revisadas() }})</button>
+      <button type="button" class="ck-chip" [attr.aria-pressed]="filtro() === 'todas'" (click)="cambiar('todas')">Todas</button>
+    </div>
+    <ion-searchbar placeholder="Buscar colaborador o lugar" aria-label="Buscar" [value]="busqueda()" [debounce]="150" (ionInput)="buscar($any($event.detail.value ?? ''))" />
+  </div>
+
+  @if (filtro() === 'retardos') {
+    <div class="ck-kpis ck-kpis--3">
+      <button type="button" class="ck-kpi ck-kpi--warning ck-kpi--btn" [attr.aria-pressed]="clase() === 'Entrada'" (click)="cambiarClase('Entrada')">
+        <span class="ck-kpi__label">Entradas tarde</span><span class="ck-kpi__value">{{ retardos().entradas }}</span><span class="ck-kpi__sub">Después de la tolerancia de entrada</span>
+      </button>
+      <button type="button" class="ck-kpi ck-kpi--warning ck-kpi--btn" [attr.aria-pressed]="clase() === 'Comida'" (click)="cambiarClase('Comida')">
+        <span class="ck-kpi__label">Comidas excedidas</span><span class="ck-kpi__value">{{ retardos().comidas }}</span><span class="ck-kpi__sub">Más que la comida pactada y su tolerancia</span>
+      </button>
+      <button type="button" class="ck-kpi ck-kpi--danger ck-kpi--btn" [attr.aria-pressed]="clase() === 'Corta'" (click)="cambiarClase('Corta')">
+        <span class="ck-kpi__label">Descansos menores a 30 min</span><span class="ck-kpi__value">{{ retardos().cortas }}</span><span class="ck-kpi__sub">Mínimo legal en jornada continua (art. 63)</span>
+      </button>
+      <div class="ck-kpi ck-kpi--danger"><span class="ck-kpi__label">Sin justificar</span><span class="ck-kpi__value">{{ retardos().sinJustificar }}</span><span class="ck-kpi__sub">Eligieron explicarlo después</span></div>
+      <button type="button" class="ck-kpi ck-kpi--primary ck-kpi--btn" [attr.aria-pressed]="lugar() === 'casa'" (click)="cambiarLugar('casa')">
+        <span class="ck-kpi__label">Desde home office</span><span class="ck-kpi__value">{{ retardos().desdeCasa }}</span><span class="ck-kpi__sub">Sin traslado: el motivo no puede ser transporte</span>
+      </button>
+      <div class="ck-kpi"><span class="ck-kpi__label">Falla de equipo de la empresa</span><span class="ck-kpi__value">{{ retardos().equipoEmpresa }}</span><span class="ck-kpi__sub">Causa del patrón en teletrabajo (art. 330-E)</span></div>
+    </div>
+    <p class="ck-text-sm ck-text-muted">
+      La hora registrada no se modifica. El motivo es contexto para decidir según el reglamento interior; justificar o sancionar un retardo es decisión de RH.
+      Un descanso menor a 30 minutos no es falta del colaborador: es una alerta de cumplimiento para la empresa.
+    </p>
+  }
+
+  @if (aviso()) { <p class="ck-notice ck-notice--ok" role="status">{{ aviso() }}</p> }
+  @if (error()) { <p class="ck-notice ck-notice--error" role="alert">{{ error() }}</p> }
+  @if (filtro() === 'revisar') {
+    <p class="ck-text-sm ck-text-muted">
+      La checada no se modifica: tu decisión queda registrada aparte. Una checada no válida no cuenta para la jornada y la persona recibe un aviso para pedir su corrección.
+      Si pides aclaración, la persona responde desde su app y el caso sigue aquí hasta que decidas.
+    </p>
+  }
+  @if (seleccion().size) {
+    <div class="ck-seleccion" *ckPuede="'resolver'" role="region" aria-label="Acciones con las checadas seleccionadas">
+      <strong>{{ seleccion().size }} seleccionada(s)</strong>
+      <span class="ck-grow"></span>
+      @if (tema() === 'Ubicacion') {
+        <ion-button size="small" color="success" [disabled]="ocupado()" (click)="decidirSeleccion('Validada')">Validar</ion-button>
+        <ion-button size="small" color="danger" fill="outline" [disabled]="ocupado()" (click)="decidirSeleccion('NoValida')">No válidas</ion-button>
+      } @else {
+        <ion-button size="small" color="success" [disabled]="ocupado()" (click)="decidirSeleccion('Justificado')">Justificar</ion-button>
+        <ion-button size="small" color="danger" fill="outline" [disabled]="ocupado()" (click)="decidirSeleccion('Injustificado')">Injustificados</ion-button>
+      }
+      <ion-button size="small" fill="outline" [disabled]="ocupado()" (click)="decidirSeleccion('Aclaracion')">Pedir aclaración</ion-button>
+      <button type="button" class="ck-link" (click)="limpiarSeleccion()">Quitar selección</button>
+    </div>
+  }
+
+  <div class="ck-table-wrap">
+    <table class="ck-table">
+      @if (filtro() === 'retardos') {
+        <thead><tr>
+          <th class="ck-col-check"><input type="checkbox" aria-label="Seleccionar todas las de esta página" [checked]="todasSeleccionadas()" (change)="alternarTodas()" /></th>
+          <th>Hora</th><th>Colaborador</th><th>Tipo</th><th>Lugar</th><th class="num">Retardo</th><th>Motivo</th><th>Seguimiento</th><th><span class="ck-sr">Acciones</span></th>
+        </tr></thead>
+        <tbody>
+          @for (c of pag.visibles(); track c.id) {
+            <tr [class.is-sel]="seleccion().has(c.id)">
+              <td class="ck-col-check">@if (seleccionable(c)) { <input type="checkbox" [attr.aria-label]="'Seleccionar checada de ' + c.empleado" [checked]="seleccion().has(c.id)" (change)="alternar(c)" /> }</td>
+              <td class="nw">{{ c.horaServidor | ckFecha }} {{ c.horaServidor | ckHora }}</td>
+              <td>{{ c.empleado }}</td>
+              <td>
+                @if (c.retardo; as rt) {
+                  @if (rt.clase === 'Entrada') {
+                    <strong>Entrada</strong><div class="ck-text-muted">A las {{ rt.horaEntrada }} · tol. {{ rt.toleranciaMin }} min</div>
+                  } @else {
+                    <strong>Regreso de comida</strong><div class="ck-text-muted">Duró {{ rt.comidaRealMin }} de {{ rt.comidaPactadaMin }} min · tol. {{ rt.toleranciaMin }} min</div>
+                  }
+                } @else {
+                  <strong>Regreso de comida</strong><div class="ck-text-muted">Descanso de {{ c.descansoMin }} min</div>
+                }
+              </td>
+              <td>@if (c.retardo?.desdeCasa) { <span class="ck-tag ck-tag--primary">Home office</span> } @else { {{ c.lugar }} }</td>
+              <td class="num">
+                @if (c.retardo; as rt) { <strong class="ck-text-warning">{{ rt.minutos }} min</strong> } @else { — }
+              </td>
+              <td>
+                @if (c.retardo; as rt) {
+                  @if (rt.motivo; as m) {
+                    {{ etqMotivo[m] }}@if (rt.nota) { <div class="ck-text-muted">“{{ rt.nota }}”</div> }
+                  } @else {
+                    <span class="ck-pill ck-pill--danger">Sin justificar</span>
+                  }
+                } @else {
+                  <span class="ck-pill ck-pill--danger">Menor al mínimo legal</span><div class="ck-text-muted">Art. 63 LFT: al menos 30 min</div>
+                }
+              </td>
+              <td>@if (revision(c, 'Retardo'); as r) { <ng-container *ngTemplateOutlet="seguimiento; context: { $implicit: r }" /> } @else if (c.retardo) { <span class="ck-text-muted ck-text-sm">Sin decisión</span> }</td>
+              <td class="ck-actions">
+                @if (c.retardo) {
+                  <span class="ck-acciones-revision" *ckPuede="'resolver'">
+                    <ion-button size="small" fill="clear" color="success" [disabled]="ocupado()" (click)="decidir([c], 'Justificado')">Justificar</ion-button>
+                    <ion-button size="small" fill="clear" color="danger" [disabled]="ocupado()" (click)="decidir([c], 'Injustificado')">Injustificado</ion-button>
+                    <ion-button size="small" fill="clear" [disabled]="ocupado()" (click)="decidir([c], 'Aclaracion')">Aclarar</ion-button>
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="ck-text-muted">Sin retardos con esos filtros.</td></tr>
+          }
+        </tbody>
+      } @else {
+        <thead><tr>
+          <th class="ck-col-check"><input type="checkbox" aria-label="Seleccionar todas las de esta página" [checked]="todasSeleccionadas()" (change)="alternarTodas()" /></th>
+          <th>Hora</th><th>Colaborador</th><th>Registro</th><th>Lugar</th><th>Al checar</th><th>Motivo</th><th>Seguimiento</th><th><span class="ck-sr">Acciones</span></th>
+        </tr></thead>
+        <tbody>
+          @for (c of pag.visibles(); track c.id) {
+            <tr [class.is-sel]="seleccion().has(c.id)">
+              <td class="ck-col-check">@if (seleccionable(c)) { <input type="checkbox" [attr.aria-label]="'Seleccionar checada de ' + c.empleado" [checked]="seleccion().has(c.id)" (change)="alternar(c)" /> }</td>
+              <td class="nw">{{ c.horaServidor | ckFecha }} {{ c.horaServidor | ckHora }}</td>
+              <td>{{ c.empleado }}@if (c.retardo) { <div class="ck-late">Retardo {{ c.retardo.minutos }} min</div> }</td>
+              <td>{{ etqChecada[c.tipo] }}</td>
+              <td>
+                {{ c.lugar }}
+                @if (c.direccion) { <div class="ck-text-sm ck-text-muted" title="Dirección aproximada de las coordenadas (OpenStreetMap)">Cerca de {{ c.direccion }}</div> }
+                @if (c.posicion) {
+                  <div><button type="button" class="ck-link ck-text-sm" [attr.aria-label]="'Ver en el mapa la checada de ' + c.empleado" (click)="verEnMapa(c)">Ver en el mapa</button></div>
+                }
+              </td>
+              <td><ck-status [validacion]="c.validacion" /></td>
+              <td>{{ motivo(c) }}@if (c.motivos.length > 1) { <span class="ck-text-muted"> +{{ c.motivos.length - 1 }}</span> }</td>
+              <td>
+                @for (r of c.revisiones ?? []; track r.id) { <ng-container *ngTemplateOutlet="seguimiento; context: { $implicit: r }" /> }
+                @if (!c.revisiones?.length && c.validacion !== 'Valida') { <span class="ck-text-muted ck-text-sm">Sin decisión</span> }
+              </td>
+              <td class="ck-actions">
+                @if (c.validacion !== 'Valida') {
+                  <span class="ck-acciones-revision" *ckPuede="'resolver'">
+                    <ion-button size="small" fill="clear" color="success" [disabled]="ocupado()" (click)="decidir([c], 'Validada')">Validar</ion-button>
+                    <ion-button size="small" fill="clear" color="danger" [disabled]="ocupado()" (click)="decidir([c], 'NoValida')">No válida</ion-button>
+                    <ion-button size="small" fill="clear" [disabled]="ocupado()" (click)="decidir([c], 'Aclaracion')">Aclarar</ion-button>
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="9" class="ck-text-muted">{{ filtro() === 'revisadas' ? 'Todavía no hay checadas revisadas.' : 'Nada por revisar.' }}</td></tr>
+          }
+        </tbody>
+      }
+    </table>
+  </div>
+  <ck-paginador [p]="pag" />
+</ck-page>
+
+<ng-template #seguimiento let-r>
+  <div class="ck-seguimiento">
+    <span [class]="'ck-pill ck-pill--' + colorDecision(r)">{{ etiquetaDecision(r) }}</span>
+    <small class="ck-text-muted">{{ r.usuario }} · {{ r.fecha | ckFecha }} {{ r.fecha | ckHora }}</small>
+    @if (r.comentario) { <small>“{{ r.comentario }}”</small> }
+    @if (r.decision === 'Aclaracion') {
+      @if (r.respuesta) { <small class="ck-seguimiento__respuesta"><strong>Respondió:</strong> {{ r.respuesta }}</small> }
+      @else { <small class="ck-text-muted">Esperando respuesta</small> }
+    }
+  </div>
+</ng-template>
